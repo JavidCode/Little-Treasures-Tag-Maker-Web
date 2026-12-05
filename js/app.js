@@ -795,9 +795,10 @@
   function activeCount() { return state.settings.mode === "quick" ? batchTotal() : state.tags.length; }
 
   function describeBatch(b) {
-    return b.qty + " × " + money(b.price) + (b.discount === "Y" ? " discount" : "") +
-      (b.donate === "Y" ? " donate" : b.donate === "?" ? " (circle donate)" : "") +
-      (b.gender ? " " + b.gender.toLowerCase() : "") + (b.size ? " size " + b.size : "");
+    return [b.qty + " × " + money(b.price) + (b.qty === 1 ? " tag" : " tags"),
+      b.discount === "Y" ? "discount" : "no discount",
+      b.donate === "Y" ? "donate" : b.donate === "?" ? "donate: circle later" : null,
+      b.gender ? b.gender.toLowerCase() : null, b.size ? "size " + b.size : null].filter(Boolean).join(" · ");
   }
 
   function addBatches(items, sourceLabel) {
@@ -813,7 +814,7 @@
     });
     saveBatchesSoon();
     renderBatches();
-    toast("Added " + (items.length === 1 ? describeBatch(items[0]).replace(/^(\d+) ×/, "$1 tags ×") : plural(total, "tag") + (sourceLabel ? " from " + sourceLabel : "")), {
+    toast("Added " + (items.length === 1 ? describeBatch(items[0]) : plural(total, "tag") + (sourceLabel ? " from " + sourceLabel : "")), {
       action: "Undo",
       onAction: function () { state.batches = JSON.parse(before); saveBatchesSoon(); renderBatches(); }
     });
