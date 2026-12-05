@@ -9,7 +9,7 @@ const LTWorkbook = require("../js/workbook.js");
 
 const examples = [
   { gender: "Boy", size: "3T", description: "Carter's puffer coat", price: 12, discount: "Y", donate: "Y", qty: 1, category: "Clothing" },
-  { gender: "Girl", size: "12-18M", description: "Old Navy pink dress", price: 5, discount: "N", donate: "N", qty: 1, category: "Clothing" },
+  { gender: "Girl", size: "18M", description: "Old Navy pink dress", price: 5, discount: "N", donate: "N", qty: 1, category: "Clothing" },
   { gender: "Boy", size: "4T", description: "T-shirts", price: 2, discount: "Y", donate: "Y", qty: 5, category: "Clothing", notes: "Write the design on each tag" },
   { gender: "N/A", size: "", description: "Little Blue Truck board book", price: 3, discount: "Y", donate: "N", qty: 1, category: "Misc" }
 ];

@@ -108,7 +108,7 @@
               </div>
             </div>
             <label>Size <em class="opt">(leave blank to write it in)</em><input name="size" type="text" placeholder="e.g. 4T" list="sizeList" maxlength="12"></label>
-            <button type="button" class="link-btn size-help" data-sizeguide>📏 Which size? Rack size guide</button>
+            <button type="button" class="link-btn size-help" data-sizeguide>📏 Which size? Size guide</button>
           </details>
           <button class="btn btn-primary" type="submit" id="qAddBtn">＋ Add 10 tags</button>
         </form>
@@ -200,10 +200,10 @@
             <button type="button" class="pill" data-value="Girl">Girl</button>
           </div>
           <div class="field-grid">
-            <label>Size<input name="size" type="text" placeholder="3T, 12M, 6…" list="sizeList"></label>
+            <label>Size<input name="size" type="text" placeholder="3T, 18M, 6…" list="sizeList"></label>
             <label>Price <em class="opt">(whole $)</em><span class="money"><input name="price" type="text" inputmode="numeric" placeholder="e.g. 5" required></span></label>
           </div>
-          <button type="button" class="link-btn size-help" data-sizeguide>📏 Which size? Rack size guide</button>
+          <button type="button" class="link-btn size-help" data-sizeguide>📏 Which size? Size guide</button>
           <label>Description <em class="opt">(optional, or write it on the tag later)</em><input name="description" type="text" placeholder="Carter's puffer coat" maxlength="120"></label>
           <div class="toggle-row">
             <span>How many tags?<em class="opt">Same size &amp; price</em></span>
@@ -230,7 +230,7 @@
           <button class="btn btn-primary" type="submit">＋ Add tag</button>
         </form>
         <datalist id="sizeList">
-          <option value="0-3M"><option value="3-6M"><option value="6-12M"><option value="9-12M"><option value="12-18M"><option value="18-24M"><option value="2T"><option value="3T"><option value="4T"><option value="5T"><option value="6"><option value="7"><option value="8"><option value="10"><option value="12"><option value="14"><option value="16"><option value="18">
+          <option value="3M"><option value="6M"><option value="9M"><option value="12M"><option value="18M"><option value="24M"><option value="2T"><option value="3T"><option value="4T"><option value="5T"><option value="6"><option value="7"><option value="8"><option value="10"><option value="12"><option value="14"><option value="16"><option value="18">
         </datalist>
 
         <div class="divider"><span>or import a spreadsheet</span></div>
@@ -323,17 +323,18 @@
 
   <div class="sheet" id="sizeSheet" role="dialog" aria-modal="true" aria-labelledby="sizeTitle" hidden>
     <div class="sheet-grip"></div>
-    <h3 id="sizeTitle">📏 Rack size guide</h3>
-    <p class="hint">Write the <strong>rack size</strong> on your tag. Sizes in the right column hang on that rack.</p>
+    <h3 id="sizeTitle">📏 Size guide</h3>
+    <p class="hint">Each tag gets <strong>one size</strong>: the sale's rack size. For baby ranges use the <strong>bigger number</strong>
+      (12-18 months → <strong>18M</strong>, 3-6 months → <strong>6M</strong>). TagJot changes ranges like these for you.</p>
     <table class="size-table">
-      <thead><tr><th scope="col">Rack size</th><th scope="col">Also includes</th></tr></thead>
+      <thead><tr><th scope="col">Put on the tag</th><th scope="col">Clothing labelled</th></tr></thead>
       <tbody>
-        <tr><th scope="row">0-3 months</th><td>3 months, preemie, newborn</td></tr>
-        <tr><th scope="row">3-6 months</th><td>6 months</td></tr>
-        <tr><th scope="row">6-12 months</th><td>6-9, 9 months</td></tr>
-        <tr><th scope="row">9-12 months</th><td>12 months</td></tr>
-        <tr><th scope="row">12-18 months</th><td>18 months</td></tr>
-        <tr><th scope="row">18-24 months</th><td>24 months</td></tr>
+        <tr><th scope="row">3M</th><td>0-3 and 3 months, preemie, newborn</td></tr>
+        <tr><th scope="row">6M</th><td>3-6 and 6 months</td></tr>
+        <tr><th scope="row">9M</th><td>6-9, 9 and 6-12 months</td></tr>
+        <tr><th scope="row">12M</th><td>9-12 and 12 months</td></tr>
+        <tr><th scope="row">18M</th><td>12-18 and 18 months</td></tr>
+        <tr><th scope="row">24M</th><td>18-24 and 24 months</td></tr>
         <tr><th scope="row">2T</th><td>2</td></tr>
         <tr><th scope="row">3T</th><td>3</td></tr>
         <tr><th scope="row">4T</th><td>4, 4/5</td></tr>
@@ -348,7 +349,7 @@
         <tr><th scope="row">18</th><td>18/20</td></tr>
       </tbody>
     </table>
-    <p class="hint small">From a past Little Treasures sizing post. Check the sale's current rules if you're unsure.</p>
+    <p class="hint small">From the sale's official rack sizing breakdown. Check the sale's current rules if you're unsure.</p>
     <button class="btn btn-primary btn-block" data-close type="button">Got it</button>
   </div>
 

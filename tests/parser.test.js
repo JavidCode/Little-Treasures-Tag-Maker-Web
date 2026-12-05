@@ -84,5 +84,17 @@ assert.deepStrictEqual(P.splitOcrLines("Gender Size Description Price\nB 3T shir
   console.log("batch tests passed");
 }
 
+// ---- rack sizes (one size per tag, from the sale's rack sizing post)
+{
+  const want = { "12-18 months": "18M", "12-18M": "18M", "3-6": "6M", "0-3m": "3M", "newborn": "3M", "6-12": "9M",
+    "6-9 mos": "9M", "9-12": "12M", "18-24 months": "24M", "12 months": "12M", "10/12": "10", "4/5": "4T", "5/6": "5T",
+    "6X": "6", "6/7": "6", "7-8": "7", "8-10": "8", "14/16": "14", "18/20": "18", "3T": "3T", "5": "5", "XS": "XS" };
+  for (const [k, v] of Object.entries(want)) {
+    const got = P.rackSize(k);
+    if (got !== v) { fail++; console.log("FAIL rackSize", JSON.stringify(k), "got", got, "want", v); }
+  }
+  console.log("rack size tests passed");
+}
+
 console.log(fail ? fail + " failures" : "all parser tests passed");
 process.exit(fail ? 1 : 0);

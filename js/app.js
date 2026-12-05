@@ -83,7 +83,9 @@
   }
   function normSize(v) {
     var s = String(v == null ? "" : v).trim();
-    return /^(n\/?a|nan|none|-)$/i.test(s) ? "" : s;
+    if (/^(n\/?a|nan|none|-)$/i.test(s)) return "";
+    // One rack size per tag: "12-18 months" -> "18M", "10/12" -> "10" (see the size guide).
+    return window.LTParser && LTParser.rackSize ? LTParser.rackSize(s) : s;
   }
   function cleanTag(t) {
     return {
@@ -339,8 +341,15 @@
     }
     if (e.target.dataset.f === "description" || e.target.dataset.f === "size") {
       var t2 = findTag(e.target.closest(".tag-card").dataset.id);
-      t2[e.target.dataset.f] = e.target.value.trim();
+      var f2 = e.target.dataset.f;
+      var v2 = f2 === "size" ? normSize(e.target.value) : e.target.value.trim();
+      if (f2 === "size" && v2 !== e.target.value.trim() && e.target.value.trim()) {
+        toast("Size " + e.target.value.trim() + " → " + v2 + " (the sale's rack size)", { ms: 3500 });
+      }
+      t2[f2] = v2;
+      e.target.value = v2;
       saveTagsSoon();
+      refreshCardMeta(e.target.closest(".tag-card"), t2);
     }
   });
   list.addEventListener("click", function (e) {

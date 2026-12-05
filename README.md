@@ -62,8 +62,12 @@ The same workbook, with example rows, is the **Excel template** (`templates/Litt
 and it imports straight back into the app (it reads the `Items` sheet). Formulas use plain ranges, so they work in
 Excel, Google Sheets and Numbers. Rebuild the template with `npm i exceljs@4.4.0 && node tools/make_templates.js`.
 
-**📏 Rack size guide:** a sheet with the sale's rack sizing (from a past sale post) opens from the Size fields
-and the footer. The size suggestions use the rack sizes.
+**📏 Size guide and rack sizes:** each tag carries one size, which is the sale's rack size. TagJot converts ranges
+wherever a size comes in: forms, voice, photo, import and tag edits. The size guide (opened from the Size fields and the footer)
+lists the conversions, taken from the sale's official rack sizing breakdown.
+- Baby ranges use the bigger number: 0-3 → 3M, 3-6 → 6M, 6-9/6-12 → 9M, 9-12 → 12M, 12-18 → 18M, 18-24 → 24M.
+- Newborn and preemie become 3M.
+- Kids' ranges go to the size of the rack they hang on: 4/5 → 4T, 5/6 → 5T, 6X and 6/7 → 6, 7-8 → 7, 8-10 → 8, 10/12 → 10, and so on.
 
 Every tag shows up in an editable list with a live preview. The list and the
 Consignor ID are saved on the phone (`localStorage`) automatically.

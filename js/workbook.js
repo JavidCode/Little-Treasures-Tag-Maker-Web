@@ -8,10 +8,7 @@
   var GREEN = "FF2F7D5B", GREEN_SOFT = "FFE3F0E9", INPUT = "FFFFF4CC", INK = "FF23201B", MUTED = "FF6D655A", LINE = "FFE6DFD3";
   var MONEY = '"$"#,##0.00', MONEY0 = '"$"#,##0', PCT = "0%";
   var STATUSES = ["Tagged", "Rejected", "Sold", "Picked up", "Donated", "Missing"];
-  var RACK = [["0-3 months", "3 months, preemie, newborn"], ["3-6 months", "6 months"], ["6-12 months", "6-9, 9 months"],
-    ["9-12 months", "12 months"], ["12-18 months", "18 months"], ["18-24 months", "24 months"], ["2T", "2"], ["3T", "3"],
-    ["4T", "4, 4/5"], ["5T", "5, 5/6"], ["6", "6X, 6/7"], ["7", "7-8"], ["8", "8-10, 9"], ["10", "10/12"], ["12", "12/14"],
-    ["14", "14/16"], ["16", "16/18"], ["18", "18/20"]];
+  var RACK = [["3M", "0-3 and 3 months, preemie, newborn"], ["6M", "3-6 and 6 months"], ["9M", "6-9, 9 and 6-12 months"], ["12M", "9-12 and 12 months"], ["18M", "12-18 and 18 months"], ["24M", "18-24 and 24 months"], ["2T", "2"], ["3T", "3"], ["4T", "4, 4/5"], ["5T", "5, 5/6"], ["6", "6X, 6/7"], ["7", "7-8"], ["8", "8-10, 9"], ["10", "10/12"], ["12", "12/14"], ["14", "14/16"], ["16", "16/18"], ["18", "18/20"]];
   var DEFAULT_DAYS = [
     ["Monday", "Early Bird / Peeps / All Worker Pre-Sale"], ["Tuesday", "Drop & Go Seller / Seller / $20 VIP Pre-Sale"],
     ["Wednesday", "$10 VIP / Thank You Pre-Sale"], ["Thursday", "Open to the public"], ["Friday", "Open to the public"],
@@ -180,7 +177,7 @@
     ];
     headerRow(I.getRow(1));
     var notes = {
-      B: "Boy, Girl or N/A (toys, gear).", C: "Rack size, e.g. 3T or 12-18 months. See the Size Guide tab.",
+      B: "Boy, Girl or N/A (toys, gear).", C: "One size per tag, e.g. 3T or 18M. Baby ranges use the bigger number (12-18 months = 18M). See the Size Guide tab.",
       E: "Whole dollars only.", F: "Y = can sell at half price on the half-price day.", G: "Y = donated if it doesn't sell.",
       H: "How many identical items. Blank = 1.", K: "N = keep on the list but don't tag or count it.",
       L: "Optional: which print batch, e.g. Jan 5.", M: "Optional: track what happened to each item.",
@@ -209,7 +206,7 @@
     var rng = function (col) { return col + "2:" + col + LAST; };
     var dv = I.dataValidations;
     dv.add(rng("B"), { type: "list", allowBlank: true, formulae: ['"Boy,Girl,N/A"'], showErrorMessage: true, errorTitle: "Gender", error: "Pick Boy, Girl or N/A." });
-    dv.add(rng("C"), { type: "list", allowBlank: true, formulae: ['"0-3M,3-6M,6-12M,9-12M,12-18M,18-24M,2T,3T,4T,5T,6,7,8,10,12,14,16,18,N/A"'], showErrorMessage: false });
+    dv.add(rng("C"), { type: "list", allowBlank: true, formulae: ['"3M,6M,9M,12M,18M,24M,2T,3T,4T,5T,6,7,8,10,12,14,16,18,N/A"'], showErrorMessage: false });
     dv.add(rng("E"), { type: "whole", operator: "between", allowBlank: true, formulae: [1, 9999], showErrorMessage: true, errorStyle: "stop",
       errorTitle: "Whole dollars only", error: "Prices must be whole dollars, like 3 (not 2.50)." });
     ["F", "G", "K"].forEach(function (col) {
@@ -336,10 +333,10 @@
 
     // ------------------------------------------------------------------ Size Guide
     var G = wb.addWorksheet("Size Guide", { views: [{ showGridLines: false }] });
-    G.columns = [{ header: "Rack size", width: 16 }, { header: "Also includes", width: 34 }];
+    G.columns = [{ header: "Put on the tag", width: 16 }, { header: "Clothing labelled", width: 36 }];
     headerRow(G.getRow(1));
     RACK.forEach(function (r) { G.addRow(r).getCell(1).font = { bold: true }; });
-    G.getCell("A" + (RACK.length + 3)).value = "From a past Little Treasures sizing post. Check the sale's current rules.";
+    G.getCell("A" + (RACK.length + 3)).value = "One size per tag. Baby ranges use the bigger number (12-18 months = 18M). From the sale's rack sizing breakdown.";
     G.getCell("A" + (RACK.length + 3)).font = { italic: true, color: { argb: MUTED } };
 
     return wb;

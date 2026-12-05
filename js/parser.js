@@ -91,6 +91,29 @@
     return s.toUpperCase() === s ? s : s.replace(/\b([a-z])$/i, function (c) { return c.toUpperCase(); });
   }
 
+  // The sale's rack sizing: a tag carries ONE size. Baby ranges go by the bigger number
+  // (12-18 months -> 18M); kids' ranges by the rack they hang on (10/12 -> 10, 4/5 -> 4T).
+  var BABY_RANGES = { "0-3": "3M", "3-6": "6M", "6-9": "9M", "6-12": "9M", "9-12": "12M", "12-18": "18M", "18-24": "24M" };
+  var KID_RANGES = { "4-5": "4T", "5-6": "5T", "6-7": "6", "7-8": "7", "8-10": "8", "10-12": "10", "12-14": "12", "14-16": "14", "16-18": "16", "18-20": "18" };
+  function rackSize(raw) {
+    var s = String(raw == null ? "" : raw).trim();
+    if (!s) return "";
+    var u = s.toLowerCase().replace(/\s+/g, " ").replace(/[.,;]+$/, "");
+    if (/^(nb|newborn|new born|preemie|premie|0 ?m|0 months?)$/.test(u)) return "3M";
+    if (/^6 ?x$/.test(u)) return "6";
+    var m = u.match(/^(\d{1,2}) ?(?:-|–|\/| to ) ?(\d{1,2}) ?(m|mo|mos|mth|mths|month|months)?$/);
+    if (m) {
+      var key = (+m[1]) + "-" + (+m[2]);
+      if (m[3] && BABY_RANGES[key]) return BABY_RANGES[key];
+      if (!m[3] && KID_RANGES[key]) return KID_RANGES[key];
+      if (BABY_RANGES[key]) return BABY_RANGES[key];
+      return s;
+    }
+    if ((m = u.match(/^(\d{1,2}) ?(m|mo|mos|mth|mths|month|months)$/))) return (+m[1]) + "M";
+    if ((m = u.match(/^(\d{1,2}) ?(t|toddler)$/))) return (+m[1]) + "T";
+    return s;
+  }
+
   var SIZE_UNIT = "(?:t\\b|toddler|months?|mos?\\b|m\\b|years?|yrs?\\b|y\\b)";
   var SIZE_WORD = "(?:extra\\s+extra\\s+small|extra\\s+extra\\s+large|extra\\s+small|extra\\s+large|youth\\s+(?:small|medium|large)|small|medium|large|newborn|preemie|one\\s+size|xxs|xs|xxl|xl|nb)";
 
@@ -301,7 +324,7 @@
     });
   }
 
-  var api = { parseItem: parseItem, splitItems: splitItems, splitBatches: splitBatches, splitOcrLines: splitOcrLines, normalizeSize: normalizeSize };
+  var api = { parseItem: parseItem, splitItems: splitItems, splitBatches: splitBatches, splitOcrLines: splitOcrLines, normalizeSize: normalizeSize, rackSize: rackSize };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.LTParser = api;
 })(typeof window !== "undefined" ? window : globalThis);
