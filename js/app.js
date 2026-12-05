@@ -22,7 +22,7 @@
     consignorId: load(KEY.id, ""),
     tags: load(KEY.tags, []),
     batches: load(KEY.batches, []),   // quick price-tag batches
-    settings: Object.assign({ discount: "N", donate: "N", handsFree: false, tab: "speak", mode: "full", share: 70, sellPct: 75 }, load(KEY.settings, {})),
+    settings: Object.assign({ discount: "N", donate: "N", handsFree: false, tab: "speak", mode: "full", share: 70, sellPct: 75, tagStyle: "official" }, load(KEY.settings, {})),
     customLogo: load(KEY.logo, null), // {dataUrl, mime}
     customer: load(KEY.customer, {})
   };
@@ -472,10 +472,14 @@
       state.settings[key] = p.dataset.value;
       save(KEY.settings, state.settings);
       paintPills(g, p.dataset.value);
-      resetManualToggles();
+      if (key === "tagStyle") applyTagStyle(); else resetManualToggles();
     });
   });
   $("#settingsBtn").addEventListener("click", function () { openSheet("settingsSheet"); });
+  function applyTagStyle() {
+    if (window.LTLayout && LTLayout.setStyle) LTLayout.setStyle(state.settings.tagStyle);
+    if (typeof renderQueue === "function" && state.tags) { renderQueue(); renderBatches(); }
+  }
   function defaults() { return { discount: state.settings.discount, donate: state.settings.donate }; }
 
   // ---------------------------------------------------------------- speak
@@ -1460,6 +1464,7 @@
   state.batches = (Array.isArray(state.batches) ? state.batches : [])
     .filter(function (b) { return b && typeof b === "object" && !Array.isArray(b); })
     .map(cleanBatch).filter(function (b) { return b.price > 0; });
+  if (window.LTLayout && LTLayout.setStyle) LTLayout.setStyle(state.settings.tagStyle);
   loadLogo();
   renderQueue();
   renderBatches();

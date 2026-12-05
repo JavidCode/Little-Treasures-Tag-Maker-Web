@@ -364,8 +364,15 @@
         </label>
         <button class="btn btn-ghost" id="logoReset" type="button">Use default</button>
       </div>
-      <p class="hint small">PNG or JPG. It's stretched to a 184 × 40 pt banner, so a wide image looks best.</p>
+      <p class="hint small">PNG or JPG. It's stretched to fit the banner at the top of the tag, so a wide image looks best.</p>
     </div>
+    <span class="field-label">Tag style</span>
+    <div class="pill-group style-pills" data-setting="tagStyle" role="group" aria-label="Tag style">
+      <button type="button" class="pill" data-value="official">Sale template</button>
+      <button type="button" class="pill" data-value="classic">Classic</button>
+    </div>
+    <p class="hint small">Sale template matches the sale's printed tag: lines for donate=D, size and consignor #, with labels under them.
+      Classic is the original layout.</p>
     <span class="field-label">Defaults for new items</span>
     <div class="toggle-row">
       <span>Discount</span>

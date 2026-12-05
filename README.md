@@ -134,6 +134,23 @@ Libraries load from CDNs: pdf-lib 1.17.1 and JsBarcode 3.12.3 when the page open
 Tesseract.js 5, SheetJS 0.20.3, ExcelJS 4.4.0 and EmailJS load only when they are first used.
 Note that JsBarcode **3.12+** is required, because earlier versions have no CODE93.
 
+## Tag styles
+
+⚙️ Settings → **Tag style**:
+
+- **Sale template** (default): the layout of the sale's own printed tag
+  ([littlet-tag-template.pdf](https://littletsale.com/wp-content/uploads/2020/07/littlet-tag-template.pdf)).
+  Positions were measured from that PDF, and an overlay check puts every element within about 1 pt.
+  - The logo, then lowercase `boy` / `girl` circles.
+  - One row of field lines with labels under them: **donate=D (optional)**, **size** and **consignor #**.
+    Values print on the lines. Donate = Yes prints a **D**. Otherwise the donate line stays blank, so the seller can write a D by hand.
+  - The description sits above a bracket line labelled *description*.
+  - The barcode goes where the template says "place barcode sticker here".
+  - Month sizes are shortened to fit the short size line ("12-18 months" → "12-18M").
+- **Classic:** the original Python/ReportLab layout described below.
+
+The barcode data is identical in both styles.
+
 ## How the tags match the Python version
 
 These were checked against ReportLab output, both pixel by pixel and by bar positions:

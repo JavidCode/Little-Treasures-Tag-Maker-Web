@@ -17,7 +17,12 @@
   var TAGS_PER_PAGE = 9;
 
   var BAR_WIDTH = 1.05;     // Standard93(barWidth=1.05)
-  var BAR_HEIGHT = 32;      // Standard93(barHeight=32)
+  var BAR_HEIGHT = 32;
+  // "official": the sale's printed tag template (littlet-tag-template.pdf): values sit on
+  // field lines (donate=D, size, consignor #) with labels under them.
+  // "classic": the original Python/ReportLab layout.
+  var STYLE = "official";
+  function setStyle(s) { STYLE = s === "classic" ? "classic" : "official"; }      // Standard93(barHeight=32)
   var CODE93_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%";
 
   // Font metrics, filled in by init() from pdf-lib's built-in Helvetica AFM data
@@ -160,7 +165,25 @@
   }
 
   function descriptionLines(tag) {
+    if (STYLE === "official") return wrapWords(sanitize(tag.description || ""), OFF.descWidth, "Helvetica", OFF.descPt);
     return splitText(sanitize(tag.description || ""), TAG_W - 2 * MARGIN);
+  }
+  // Plain word wrap at the drawn size (long words are hard-broken).
+  function wrapWords(text, maxW, font, pt) {
+    var out = [], cur = "";
+    String(text).split(/\s+/).filter(Boolean).forEach(function (word) {
+      while (stringWidth(word, font, pt) > maxW) {
+        var k = word.length - 1;
+        while (k > 1 && stringWidth(word.slice(0, k), font, pt) > maxW) k--;
+        if (cur) { out.push(cur); cur = ""; }
+        out.push(word.slice(0, k)); word = word.slice(k);
+      }
+      var next = cur ? cur + " " + word : word;
+      if (stringWidth(next, font, pt) <= maxW) cur = next;
+      else { if (cur) out.push(cur); cur = word; }
+    });
+    if (cur) out.push(cur);
+    return out;
   }
 
   // Description lines start at consignor_y - 20 and move down; more than 3 lines
@@ -168,7 +191,7 @@
   function layoutWarnings(tag, consignorId) {
     var w = [];
     var lines = descriptionLines(tag).filter(Boolean);
-    if (lines.length > 3) w.push("Description is long and may overlap the barcode");
+    if (lines.length > (STYLE === "official" ? OFF.descMaxLines : 3)) w.push("Description is long and may overlap the barcode");
     if (!(toNumber(tag.price) > 0)) w.push("No price");
     if (consignorId !== undefined) {
       var code = null;
@@ -189,9 +212,82 @@
    *   rect(x, y, w, h)                  filled black
    *   line(x1, y1, x2, y2, gray, width) thin rule (write-in lines)
    */
+  // Official template geometry, in points from the tag's top-left corner (measured from the sale's PDF).
+  var OFF = {
+    dx: 1,                                   // their tags are 202pt wide, ours 204: center the layout
+    logo: { x: 12.6, t: 13.3, w: 184, h: 60 },
+    circleT: 82.1, circleR: 4.2, boyX: 115.6, girlX: 156.6, boyLabelX: 124.1, girlLabelX: 164.7, genderLabelT: 84.6,
+    fieldT: 117.7, fields: { donate: [17.0, 57.5], size: [61.4, 106.7], consignor: [111.5, 186.8] },
+    labelT: 127.6, label2T: 135.6, valueT: 114.6, valuePt: 11, labelPt: 8,
+    descT: 189.7, descL: 17.4, descR: 184.8, tick: 4.9, descLabelT: 200.2, descPt: 9, descLead: 10.5, descBottomT: 182.5,
+    descWidth: 160, descMaxLines: 4,
+    barTopT: 208, barTextT: 252
+  };
+
+  function drawOfficialTag(r, tag, x, y, consignorId, hasLogo) {
+    var X = function (v) { return x + OFF.dx + v; }, Y = function (t) { return y - t; };
+    var L = OFF.logo;
+    if (hasLogo) r.image(X(L.x), Y(L.t + L.h), L.w, L.h);
+    else r.placeholderLogo(X(L.x), Y(L.t + L.h), L.w, L.h);
+
+    // boy / girl: filled circle = chosen, empty = circle it by hand
+    var gender = String(tag.gender || "").toLowerCase();
+    r.circle(X(OFF.boyX), Y(OFF.circleT), OFF.circleR, gender === "boy");
+    r.circle(X(OFF.girlX), Y(OFF.circleT), OFF.circleR, gender === "girl");
+    r.text("boy", X(OFF.boyLabelX), Y(OFF.genderLabelT), "Helvetica", 8);
+    r.text("girl", X(OFF.girlLabelX), Y(OFF.genderLabelT), "Helvetica", 8);
+
+    // Field lines with labels under them; printed values sit on the lines.
+    function field(span, value, label, label2) {
+      var a = X(span[0]), b = X(span[1]), cx = (a + b) / 2;
+      r.line(a, Y(OFF.fieldT), b, Y(OFF.fieldT), 0, 0.7);
+      centeredText(r, label, cx, Y(OFF.labelT), "Helvetica", OFF.labelPt);
+      if (label2) centeredText(r, label2, cx, Y(OFF.label2T), "Helvetica", OFF.labelPt);
+      if (!value) return;
+      var pt = OFF.valuePt, maxW = b - a - 2, txt = value;
+      while (pt > 6 && stringWidth(txt, "Helvetica-Bold", pt) > maxW) pt -= 0.5;
+      while (txt.length > 2 && stringWidth(txt, "Helvetica-Bold", pt) > maxW) txt = txt.slice(0, -2) + "…";
+      centeredText(r, txt, cx, Y(OFF.valueT), "Helvetica-Bold", pt);
+    }
+    var size = sanitize(String(tag.size == null ? "" : tag.size).trim());
+    if (/^(nan|n\/?a)$/i.test(size)) size = "";
+    // The size line is short: "12-18 months" -> "12-18M".
+    size = size.replace(/^(\d+(?:\s*-\s*\d+)?)\s*(?:months?|mos?\.?|mths?)$/i, function (m, n) { return n.replace(/\s+/g, "") + "M"; });
+    // Donate: "D" when yes; blank (to write a D by hand) when no or undecided.
+    field(OFF.fields.donate, yn(tag.donate, "N") === "Y" ? "D" : "", "donate=D", "(optional)");
+    field(OFF.fields.size, size, "size");
+    field(OFF.fields.consignor, sanitize(String(consignorId).trim()), "consignor #");
+
+    // Description: written just above a bracket line, labelled under it.
+    var lines = descriptionLines(tag).filter(Boolean);
+    var cx = X((OFF.descL + OFF.descR) / 2);
+    lines.slice(0, OFF.descMaxLines + 1).forEach(function (line, i, arr) {
+      centeredText(r, line, cx, Y(OFF.descBottomT - (arr.length - 1 - i) * OFF.descLead), "Helvetica", OFF.descPt);
+    });
+    r.line(X(OFF.descL), Y(OFF.descT), X(OFF.descR), Y(OFF.descT), 0, 0.7);
+    r.line(X(OFF.descL), Y(OFF.descT), X(OFF.descL), Y(OFF.descT - OFF.tick), 0, 0.7);
+    r.line(X(OFF.descR), Y(OFF.descT), X(OFF.descR), Y(OFF.descT - OFF.tick), 0, 0.7);
+    centeredText(r, "description", cx, Y(OFF.descLabelT), "Helvetica", OFF.labelPt);
+
+    // Barcode where the template says "place barcode sticker here".
+    var info = barcodeInfo(tag, consignorId);
+    var code = null;
+    try { code = code93Bars(info.validated); } catch (e) { code = null; }
+    var bcY = Y(OFF.barTopT + BAR_HEIGHT);
+    var mid = x + TAG_W / 2;
+    if (code && !code.tooLong) {
+      var bcX = x + (TAG_W - code.width) / 2;
+      code.bars.forEach(function (b) { r.rect(bcX + b[0], bcY, b[1], BAR_HEIGHT); });
+      drawBarcodeText(r, info, mid, Y(OFF.barTextT), bcX, code.width);
+    } else {
+      centeredText(r, code && code.tooLong ? "Barcode too long" : "Barcode Error", mid, Y(OFF.barTopT + 16), "Helvetica", 8);
+    }
+  }
+
   function drawTag(r, tag, position, consignorId, hasLogo) {
     var x = (position % 3) * TAG_W;
     var y = PAGE_H - Math.floor(position / 3) * TAG_H;
+    if (STYLE === "official") return drawOfficialTag(r, tag, x, y, consignorId, hasLogo);
 
     // Logo: drawInlineImage(x + margin, y - 40 - margin, width=tag_width - 2*margin, height=40)
     if (hasLogo) r.image(x + MARGIN, y - 40 - MARGIN, TAG_W - 2 * MARGIN, 40);
@@ -425,6 +521,7 @@
   }
 
   global.LTLayout = {
+    setStyle: setStyle, getStyle: function () { return STYLE; },
     PAGE_W: PAGE_W, PAGE_H: PAGE_H, TAG_W: TAG_W, TAG_H: TAG_H, TAGS_PER_PAGE: TAGS_PER_PAGE,
     init: init,
     buildPdf: buildPdf,

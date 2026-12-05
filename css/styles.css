@@ -357,3 +357,5 @@ input.bad, .tag-card input.bad, .price-chips .money input.bad { border-color: va
 .earn-lines strong { font-size: 17px; }
 .earn-lines li:first-child strong { color: var(--primary); font-size: 19px; }
 .earnings input[type="range"] { width: 100%; accent-color: var(--primary); }
+.style-pills { margin-bottom: 4px; }
+.style-pills .pill { flex: 1; }

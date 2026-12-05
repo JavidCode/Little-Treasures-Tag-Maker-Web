@@ -27,7 +27,10 @@ const cases = {
 (async () => {
   await L.init();
   const problems = [];
-  for (const [name, [tag, id]] of Object.entries(cases)) {
+  for (const style of ["official", "classic"]) {
+  L.setStyle(style);
+  for (const [base, [tag, id]] of Object.entries(cases)) {
+    const name = style + "/" + base;
     const ex = { minX: 1e9, maxX: -1e9, items: [] };
     const box = { x0: 0, x1: L.TAG_W, y0: L.PAGE_H - L.TAG_H, y1: L.PAGE_H };
     const note = (x0, x1, y0, y1, what) => { ex.items.push(what); if (x0 < box.x0 - 0.5 || x1 > box.x1 + 0.5 || y0 < box.y0 - 0.5 || y1 > box.y1 + 0.5) problems.push(`${name}: ${what} outside tag (x ${x0.toFixed(1)}..${x1.toFixed(1)})`); };
@@ -45,6 +48,7 @@ const cases = {
     try { await L.buildPdf([tag], id, null); } catch (e) { problems.push(`${name}: buildPdf threw ${e.message}`); }
     const info = L.barcodeInfo(tag, id);
     if (info.validated !== info.data.toUpperCase()) problems.push(`${name}: barcode silently changed ${JSON.stringify(info.data)} -> ${JSON.stringify(info.validated)}`);
+  }
   }
   console.log(problems.length ? problems.join("\n") : "no layout problems");
 })();
