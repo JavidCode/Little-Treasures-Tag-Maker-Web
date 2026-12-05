@@ -37,6 +37,14 @@ price and barcode. The seller writes the size and description by hand and circle
   with the last batch's price.
 - Batches are saved separately (`lt.v1.batches`), so switching modes never touches the full-tag list.
 
+**Prices are whole dollars.** A price with cents ($2.50) is refused everywhere it can come in:
+the forms, voice, photo, spreadsheet import and editing a tag. The seller sees a red error.
+Tags saved before this rule are flagged, and they block Download and Print & Deliver until they're fixed.
+To allow cents, set `wholeDollarsOnly: false` in `js/config.js`.
+
+**📏 Rack size guide:** a sheet with the sale's rack sizing (from a past sale post) opens from the Size fields
+and the footer. The size suggestions use the rack sizes.
+
 Every tag shows up in an editable list with a live preview. The list and the
 Consignor ID are saved on the phone (`localStorage`) automatically.
 

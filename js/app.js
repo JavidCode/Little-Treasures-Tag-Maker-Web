@@ -59,6 +59,15 @@
     var n = parseFloat(String(v == null ? "" : v).replace(/[^0-9.]/g, ""));
     return isFinite(n) ? round2(n) : 0;
   }
+  // House rule: tag prices are whole dollars (config wholeDollarsOnly: false turns it off).
+  var WHOLE_DOLLARS = CFG.wholeDollarsOnly !== false;
+  var CENTS_MSG = "Whole dollars only: use $3, not $2.50.";
+  function hasCents(p) { return WHOLE_DOLLARS && p > 0 && Math.round(p * 100) % 100 !== 0; }
+  function priceText(p) { return p ? (WHOLE_DOLLARS ? String(p) : p.toFixed(2)) : ""; }
+  function centsList(items, label) {
+    var ex = items.slice(0, 3).map(function (it) { return (label(it) ? label(it) + " " : "") + money(parsePrice(it.price)); });
+    return ex.join(", ") + (items.length > 3 ? " and " + (items.length - 3) + " more" : "");
+  }
   function yn(v, fallback) {
     var s = String(v == null ? "" : v).trim().toLowerCase();
     if (/^(y|yes|true|1|x|✓)$/.test(s)) return "Y";
@@ -144,6 +153,7 @@
   $("#backdrop").addEventListener("click", closeSheet);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheet(); });
   document.addEventListener("click", function (e) { if (e.target.closest("[data-close]")) closeSheet(); });
+  document.addEventListener("click", function (e) { if (e.target.closest("[data-sizeguide]")) { e.preventDefault(); openSheet("sizeSheet"); } });
 
   // ---------------------------------------------------------------- consignor ID
   var idInput = $("#consignorId");
@@ -192,6 +202,13 @@
 
   // Items may carry qty: N → N identical tags (each still editable on its own).
   function addTags(items, sourceLabel) {
+    var cents = items.filter(function (it) { return hasCents(parsePrice(it.price)); });
+    if (cents.length) {
+      items = items.filter(function (it) { return cents.indexOf(it) === -1; });
+      toast(CENTS_MSG + " Not added: " + centsList(cents, function (it) { return String(it.description || "").trim(); }) +
+        (items.length ? "." : ". Change the price and try again."), { error: true, ms: 8000 });
+      if (!items.length) return;
+    }
     var big = items.filter(function (it) { return qtyOf(it) >= 25; });
     if (big.length) {
       var total = items.reduce(function (a, it) { return a + qtyOf(it); }, 0);
@@ -233,7 +250,7 @@
           '<input class="desc" data-f="description" value="' + esc(t.description) + '" placeholder="Description" maxlength="120" aria-label="Description"></div>' +
         '<div class="tag-mid">' +
           '<label>Size<input data-f="size" value="' + esc(t.size) + '" placeholder="—" list="sizeList"></label>' +
-          '<label>Price<span class="money"><input data-f="price" inputmode="decimal" value="' + (t.price ? t.price.toFixed(2) : "") + '" placeholder="0.00"></span></label>' +
+          '<label>Price<span class="money"><input data-f="price" inputmode="' + (WHOLE_DOLLARS ? "numeric" : "decimal") + '" value="' + priceText(t.price) + '" placeholder="' + (WHOLE_DOLLARS ? "0" : "0.00") + '"></span></label>' +
         '</div>' +
         '<div class="tag-toggles">' +
           '<button type="button" class="pill' + (t.gender === "Boy" ? " on" : "") + '" data-toggle="gender" data-value="Boy">Boy</button>' +
@@ -252,7 +269,10 @@
   }
 
   function safeWarnings(t) {
-    try { return LTLayout.layoutWarnings(t, state.consignorId || "0000"); } catch (e) { return []; }
+    var w = [];
+    try { w = LTLayout.layoutWarnings(t, state.consignorId || "0000"); } catch (e) { w = []; }
+    if (hasCents(parsePrice(t.price))) w.unshift("Price has cents: use whole dollars");
+    return w;
   }
 
   function renderQueue() {
@@ -297,6 +317,11 @@
     if (!f) return;
     var card = e.target.closest(".tag-card");
     var tag = findTag(card.dataset.id);
+    if (f === "price" && hasCents(parsePrice(e.target.value))) {
+      e.target.classList.add("bad");   // don't keep cents; reverted with an error when the field loses focus
+      return;
+    }
+    e.target.classList.remove("bad");
     tag[f] = f === "price" ? parsePrice(e.target.value) : e.target.value;
     saveTagsSoon();
     refreshCardMeta(card, tag);
@@ -304,7 +329,11 @@
   list.addEventListener("focusout", function (e) {
     if (e.target.dataset.f === "price") {
       var tag = findTag(e.target.closest(".tag-card").dataset.id);
-      e.target.value = tag.price ? tag.price.toFixed(2) : "";
+      if (e.target.classList.contains("bad")) {
+        toast(CENTS_MSG + " The price was put back to " + (tag.price ? money(tag.price) : "blank") + ".", { error: true, ms: 6000 });
+        e.target.classList.remove("bad");
+      }
+      e.target.value = priceText(tag.price);
     }
     if (e.target.dataset.f === "description" || e.target.dataset.f === "size") {
       var t2 = findTag(e.target.closest(".tag-card").dataset.id);
@@ -621,10 +650,12 @@
       return it;
     }).filter(function (it) { return it.description || it._priceFound; });
     $("#ocrDrafts").innerHTML = ocrDrafts.map(function (it, i) {
-      return '<li><input type="checkbox" data-i="' + i + '"' + (it._priceFound ? " checked" : "") + ' aria-label="Include item ' + (i + 1) + '">' +
+      var c = hasCents(parsePrice(it.price));
+      return '<li><input type="checkbox" data-i="' + i + '"' + (it._priceFound && !c ? " checked" : "") + ' aria-label="Include item ' + (i + 1) + '">' +
         '<div><strong>' + esc(describe(it)) + '</strong>' +
         (it.discount === "Y" ? " · Disc" : "") + (it.donate === "Y" ? " · Donate" : "") +
         (it._priceFound ? "" : ' <span class="warn">· no price</span>') +
+        (c ? ' <span class="warn">· cents not allowed, fix the price above</span>' : "") +
         '<span class="src">“' + esc(it.src) + '”</span></div></li>';
     }).join("") || '<li>No items found. Edit the text above (one item per line) and try again.</li>';
     $("#ocrAdd").hidden = !ocrDrafts.length;
@@ -673,12 +704,14 @@
     form.querySelector('button[type="submit"]').textContent = n > 1 ? "＋ Add " + n + " tags" : "＋ Add tag";
   }
   form.qty.addEventListener("input", paintAddLabel);
+  form.price.addEventListener("input", function () { form.price.classList.toggle("bad", hasCents(parsePrice(form.price.value))); });
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     var desc = form.description.value.trim();
     var priceRaw = form.price.value.trim();
     if (!desc && !priceRaw) { form.description.focus(); toast("Add a description and price.", { error: true }); return; }
     if (!priceRaw) { form.price.focus(); toast("Add a price.", { error: true }); return; }
+    if (hasCents(parsePrice(priceRaw))) { form.price.classList.add("bad"); form.price.focus(); toast(CENTS_MSG, { error: true, ms: 5000 }); return; }
     addTags([{ qty: form.qty.value, gender: manual.gender, size: form.size.value, description: desc, price: priceRaw, discount: manual.discount, donate: manual.donate }]);
     // keep gender + size for fast batch entry
     form.description.value = ""; form.price.value = ""; form.qty.value = "1"; paintAddLabel();
@@ -803,6 +836,11 @@
 
   function addBatches(items, sourceLabel) {
     items = items.map(cleanBatch).filter(function (b) { return b.price > 0; });
+    var cents = items.filter(function (b) { return hasCents(b.price); });
+    if (cents.length) {
+      items = items.filter(function (b) { return !hasCents(b.price); });
+      toast(CENTS_MSG + " Not added: " + centsList(cents, function (b) { return b.qty + " ×"; }) + ".", { error: true, ms: 8000 });
+    }
     if (!items.length) return false;
     var total = items.reduce(function (a, b) { return a + b.qty; }, 0);
     if (total >= 150 && !confirm("Make " + total + " tags? That's " + plural(pages(total), "page") + ".")) return false;
@@ -828,6 +866,7 @@
         '<div class="batch-row">' +
           '<span class="batch-price">' + money(b.price) + '</span>' +
           '<span class="batch-flags">' +
+            (hasCents(b.price) ? '<span class="flag bad">Has cents: delete and re-add in whole dollars</span>' : "") +
             flag(b.discount === "Y", b.discount === "Y" ? "Discount" : "No discount") +
             flag(b.donate === "Y", b.donate === "Y" ? "Donate" : b.donate === "?" ? "Donate: circle later" : "Don't donate") +
             flag(!!b.gender, b.gender || "Boy/Girl: circle") +
@@ -952,7 +991,7 @@
     qForm.price.value = "";
     paintQuickForm();
   });
-  qForm.price.addEventListener("input", function () { qf.price = parsePrice(qForm.price.value); paintQuickForm(); });
+  qForm.price.addEventListener("input", function () { qf.price = parsePrice(qForm.price.value); qForm.price.classList.toggle("bad", hasCents(qf.price)); paintQuickForm(); });
   qForm.qty.addEventListener("input", paintQuickForm);
   qForm.qty.addEventListener("change", function () { qForm.qty.value = clampQty(qForm.qty.value); paintQuickForm(); });
   qForm.addEventListener("click", function (e) {
@@ -963,6 +1002,11 @@
   });
   qForm.addEventListener("submit", function (e) {
     e.preventDefault();
+    if (hasCents(qf.price)) {
+      qForm.price.classList.add("bad"); qForm.price.focus();
+      toast(CENTS_MSG, { error: true, ms: 5000 });
+      return;
+    }
     if (!(qf.price > 0)) {
       toast("Pick a price first.", { error: true });
       qForm.price.focus();
@@ -1024,8 +1068,18 @@
   }
 
   var lastPdfUrl = null;
+  // Tags saved before the whole-dollar rule may still have cents: stop before printing them.
+  function requireWholeDollars() {
+    var bad = activeTags().filter(function (t) { return hasCents(parsePrice(t.price)); });
+    if (!bad.length) return true;
+    toast(plural(bad.length, "tag") + " still " + (bad.length === 1 ? "has" : "have") + " cents (" + centsList(bad, function (t) { return String(t.description || "").trim(); }) + "). " + CENTS_MSG, { error: true, ms: 8000 });
+    var card = document.querySelector(".tag-card[data-id='" + bad[0].id + "']");
+    if (card && state.settings.mode !== "quick") card.scrollIntoView({ block: "center", behavior: "smooth" });
+    return false;
+  }
+
   $("#downloadBtn").addEventListener("click", async function () {
-    if (!activeCount() || !requireConsignor()) return;
+    if (!activeCount() || !requireConsignor() || !requireWholeDollars()) return;
     var btn = this; var label = btn.textContent;
     btn.disabled = true; btn.textContent = "Making your PDF…";
     try {
@@ -1045,7 +1099,7 @@
   $("#tipOpen").addEventListener("click", function () { if (lastPdfUrl) window.open(lastPdfUrl, "_blank"); });
 
   $("#previewSheetBtn").addEventListener("click", async function () {
-    if (!activeCount() || !requireConsignor()) return;
+    if (!activeCount() || !requireConsignor() || !requireWholeDollars()) return;
     var win = window.open("", "_blank"); // open synchronously so pop-up blockers allow it
     try {
       var blob = await makePdf();
@@ -1093,7 +1147,7 @@
   orderForm.addEventListener("change", paintQuote);
 
   $("#deliverBtn").addEventListener("click", function () {
-    if (!activeCount() || !requireConsignor()) return;
+    if (!activeCount() || !requireConsignor() || !requireWholeDollars()) return;
     $("#orderStep").hidden = false; $("#confirmStep").hidden = true;
     $("#orderError").hidden = true;
     orderForm.consignorId.value = state.consignorId;
@@ -1313,6 +1367,14 @@
   function flushSaves() { save(KEY.tags, state.tags); save(KEY.batches, state.batches); }
   window.addEventListener("pagehide", flushSaves);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flushSaves(); });
+
+  // Opening "Or type it" can leave its button under the sticky bottom bar: bring it into view.
+  ["#typeInstead", "#qTypeInstead"].forEach(function (sel) {
+    var d = $(sel);
+    d.addEventListener("toggle", function () {
+      if (d.open) d.querySelector("button").scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  });
 
   // ---------------------------------------------------------------- footer
   (function () {

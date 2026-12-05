@@ -28,6 +28,9 @@ window.LT_CONFIG = {
   //   "none"      → no inbox; the customer shares the PDF to you with the share sheet
   //   "web3forms" → https://web3forms.com (free plan sends the order; PDF attachment needs Pro)
   //   "emailjs"   → https://www.emailjs.com (template needs a "Variable Attachment" named pdf_file)
+  // Tag prices must be whole dollars ($3, not $2.50). Set false to allow cents.
+  wholeDollarsOnly: true,
+
   // Footer link to the sale's own page (consignor registration, dates, rules).
   links: { salePage: "https://littletsale.com/location/louisville/" },
 

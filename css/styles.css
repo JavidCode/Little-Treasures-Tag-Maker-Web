@@ -331,3 +331,13 @@ label > em.opt { display: inline; }
 .footer-links a { font-weight: 600; font-size: 13.5px; text-decoration: none; }
 .disclaimer { margin: 0 0 6px; }
 .fine { margin: 0; font-size: 11.5px; }
+
+input.bad, .tag-card input.bad, .price-chips .money input.bad { border-color: var(--danger) !important; background: #fdf1ef; }
+.flag.bad { background: #fdf1ef; color: var(--danger); }
+.size-help { justify-self: start; padding-left: 0; font-size: 13.5px; }
+.footer-links .link-btn { font-size: 13.5px; padding: 0; }
+.size-table { width: 100%; border-collapse: collapse; font-size: 14.5px; margin: 6px 0 10px; }
+.size-table th, .size-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+.size-table thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.size-table tbody th { font-weight: 800; white-space: nowrap; width: 38%; }
+.size-table td { color: var(--muted); }

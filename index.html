@@ -63,7 +63,7 @@
         <div class="divider"><span>or build a batch</span></div>
 
         <form id="quickForm" class="manual-form" autocomplete="off">
-          <span class="field-label q-label">Price</span>
+          <span class="field-label q-label">Price <em class="opt">(whole dollars)</em></span>
           <div class="price-chips" id="priceChips">
             <button type="button" class="pill" data-price="1">$1</button>
             <button type="button" class="pill" data-price="2">$2</button>
@@ -71,7 +71,7 @@
             <button type="button" class="pill" data-price="5">$5</button>
             <button type="button" class="pill" data-price="8">$8</button>
             <button type="button" class="pill" data-price="10">$10</button>
-            <span class="money"><input name="price" type="text" inputmode="decimal" placeholder="Other" aria-label="Price"></span>
+            <span class="money"><input name="price" type="text" inputmode="numeric" placeholder="Other" aria-label="Price"></span>
           </div>
           <div class="toggle-row">
             <span>How many tags?</span>
@@ -107,6 +107,7 @@
               </div>
             </div>
             <label>Size <em class="opt">(leave blank to write it in)</em><input name="size" type="text" placeholder="e.g. 4T" list="sizeList" maxlength="12"></label>
+            <button type="button" class="link-btn size-help" data-sizeguide>📏 Which size? Rack size guide</button>
           </details>
           <button class="btn btn-primary" type="submit" id="qAddBtn">＋ Add 10 tags</button>
         </form>
@@ -199,8 +200,9 @@
           </div>
           <div class="field-grid">
             <label>Size<input name="size" type="text" placeholder="3T, 12M, 6…" list="sizeList"></label>
-            <label>Price<span class="money"><input name="price" type="text" inputmode="decimal" placeholder="0.00" required></span></label>
+            <label>Price <em class="opt">(whole $)</em><span class="money"><input name="price" type="text" inputmode="numeric" placeholder="e.g. 5" required></span></label>
           </div>
+          <button type="button" class="link-btn size-help" data-sizeguide>📏 Which size? Rack size guide</button>
           <label>Description <em class="opt">(optional, or write it on the tag later)</em><input name="description" type="text" placeholder="Carter's puffer coat" maxlength="120"></label>
           <div class="toggle-row">
             <span>How many tags?<em class="opt">Same size &amp; price</em></span>
@@ -227,9 +229,7 @@
           <button class="btn btn-primary" type="submit">＋ Add tag</button>
         </form>
         <datalist id="sizeList">
-          <option value="NB"><option value="3M"><option value="6M"><option value="9M"><option value="12M"><option value="18M"><option value="24M">
-          <option value="2T"><option value="3T"><option value="4T"><option value="5T"><option value="5"><option value="6"><option value="7"><option value="8">
-          <option value="10"><option value="12"><option value="14">
+          <option value="0-3M"><option value="3-6M"><option value="6-12M"><option value="9-12M"><option value="12-18M"><option value="18-24M"><option value="2T"><option value="3T"><option value="4T"><option value="5T"><option value="6"><option value="7"><option value="8"><option value="10"><option value="12"><option value="14"><option value="16"><option value="18">
         </datalist>
 
         <div class="divider"><span>or import a spreadsheet</span></div>
@@ -264,6 +264,7 @@
       <nav class="footer-links" aria-label="Helpful links">
         <a id="saleLink" href="https://littletsale.com/location/louisville/" target="_blank" rel="noopener">Sale info &amp; consignor registration ↗</a>
         <a href="templates/Little_Treasures_Tag_Template.xlsx" download="Tag_Template.xlsx">Excel template</a>
+        <button type="button" class="link-btn" data-sizeguide>Size guide</button>
         <a id="contactLink" href="#" hidden>Contact</a>
       </nav>
       <p class="disclaimer"><strong>TagJot is an independent tool.</strong> It is not affiliated with, endorsed by or sponsored by Little Treasures Kid's Sale. Always follow the sale's official tagging rules, and check your tags before you drop off.</p>
@@ -292,6 +293,37 @@
       <button class="btn btn-secondary" id="tipOpen" type="button">Open PDF</button>
       <button class="btn btn-primary" data-close type="button">Got it</button>
     </div>
+  </div>
+
+  <div class="sheet" id="sizeSheet" role="dialog" aria-modal="true" aria-labelledby="sizeTitle" hidden>
+    <div class="sheet-grip"></div>
+    <h3 id="sizeTitle">📏 Rack size guide</h3>
+    <p class="hint">Write the <strong>rack size</strong> on your tag. Sizes in the right column hang on that rack.</p>
+    <table class="size-table">
+      <thead><tr><th scope="col">Rack size</th><th scope="col">Also includes</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">0-3 months</th><td>3 months, preemie, newborn</td></tr>
+        <tr><th scope="row">3-6 months</th><td>6 months</td></tr>
+        <tr><th scope="row">6-12 months</th><td>6-9, 9 months</td></tr>
+        <tr><th scope="row">9-12 months</th><td>12 months</td></tr>
+        <tr><th scope="row">12-18 months</th><td>18 months</td></tr>
+        <tr><th scope="row">18-24 months</th><td>24 months</td></tr>
+        <tr><th scope="row">2T</th><td>2</td></tr>
+        <tr><th scope="row">3T</th><td>3</td></tr>
+        <tr><th scope="row">4T</th><td>4, 4/5</td></tr>
+        <tr><th scope="row">5T</th><td>5, 5/6</td></tr>
+        <tr><th scope="row">6</th><td>6X, 6/7</td></tr>
+        <tr><th scope="row">7</th><td>7-8</td></tr>
+        <tr><th scope="row">8</th><td>8-10, 9</td></tr>
+        <tr><th scope="row">10</th><td>10/12</td></tr>
+        <tr><th scope="row">12</th><td>12/14</td></tr>
+        <tr><th scope="row">14</th><td>14/16</td></tr>
+        <tr><th scope="row">16</th><td>16/18</td></tr>
+        <tr><th scope="row">18</th><td>18/20</td></tr>
+      </tbody>
+    </table>
+    <p class="hint small">From a past Little Treasures sizing post. Check the sale's current rules if you're unsure.</p>
+    <button class="btn btn-primary btn-block" data-close type="button">Got it</button>
   </div>
 
   <div class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
