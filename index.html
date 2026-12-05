@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbf6ec">
+  <meta name="description" content="Make print-ready consignment tags for the Little Treasures Kids Sale in Louisville, KY — right from your phone.">
+  <title>Little Treasures Tag Maker</title>
+  <link rel="icon" href="logo.png">
+  <link rel="stylesheet" href="css/styles.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jsbarcode@3.12.3/dist/JsBarcode.all.min.js"></script>
+  <script defer src="js/config.js"></script>
+  <script defer src="js/logo-data.js"></script>
+  <script defer src="js/parser.js"></script>
+  <script defer src="js/tag-layout.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <img src="logo.png" alt="Little Treasures Kid's Sale" class="brand-logo" id="brandLogo">
+      <span class="brand-sub">Tag Maker</span>
+      <button class="icon-btn" id="settingsBtn" type="button" aria-label="Tag settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.8 1.7 1l.4 2.5h4l.4-2.5c.6-.2 1.2-.6 1.7-1l2.4 1 2-3.4-2.1-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>
+      </button>
+    </div>
+    <label class="consignor-field">
+      <span>Consignor ID</span>
+      <input id="consignorId" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. 7997" maxlength="12">
+    </label>
+  </header>
+
+  <main>
+    <section class="card input-card" aria-label="Add items">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-speak" aria-controls="panel-speak" aria-selected="true">🎙️ Speak</button>
+        <button role="tab" id="tab-snap" aria-controls="panel-snap" aria-selected="false">📷 Snap list</button>
+        <button role="tab" id="tab-excel" aria-controls="panel-excel" aria-selected="false">📊 Excel / Type</button>
+      </div>
+
+      <!-- SPEAK -->
+      <div class="panel" role="tabpanel" id="panel-speak" aria-labelledby="tab-speak">
+        <button class="mic-btn" id="micBtn" type="button" aria-pressed="false">
+          <span class="mic-ring" aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9Z"/></svg>
+          <span class="mic-label" id="micLabel">Tap to speak an item</span>
+        </button>
+        <p class="hint example">Try: <q>Boy, size 3T, Carter's coat, 12 dollars, yes discount, yes donate</q></p>
+        <p class="hint">Say <strong>“next item”</strong> to add several in one go.</p>
+        <div class="transcript" id="transcript" aria-live="polite" hidden></div>
+        <label class="switch-row">
+          <input type="checkbox" id="handsFree">
+          <span>Keep listening after each item</span>
+        </label>
+        <details class="type-instead" id="typeInstead">
+          <summary>Or type / dictate with your keyboard</summary>
+          <textarea id="speakText" rows="3" placeholder="Girl size 12 months pink dress 5 dollars no discount"></textarea>
+          <button class="btn btn-secondary" id="speakTextAdd" type="button">Add item(s)</button>
+        </details>
+        <p class="notice" id="speechUnsupported" hidden>Voice input isn't available in this browser. Use the box above, or your keyboard's 🎤 dictation key.</p>
+      </div>
+
+      <!-- SNAP -->
+      <div class="panel" role="tabpanel" id="panel-snap" aria-labelledby="tab-snap" hidden>
+        <p class="hint">Snap a photo of your item list — one item per line works best, e.g. <q>B 3T Carter's coat 12</q>.</p>
+        <div class="btn-row">
+          <label class="btn btn-primary file-btn">📸 Take photo
+            <input type="file" accept="image/*" capture="environment" id="ocrCamera">
+          </label>
+          <label class="btn btn-secondary file-btn">🖼️ Choose photo
+            <input type="file" accept="image/*" id="ocrFile">
+          </label>
+        </div>
+        <div class="ocr-status" id="ocrStatus" hidden>
+          <div class="progress"><div class="progress-bar" id="ocrBar"></div></div>
+          <span id="ocrStatusText">Loading reader…</span>
+        </div>
+        <img id="ocrPreview" class="ocr-preview" alt="" hidden>
+        <div id="ocrResult" hidden>
+          <label class="field-label" for="ocrText">Text we found (fix anything that's off)</label>
+          <textarea id="ocrText" rows="6"></textarea>
+          <button class="btn btn-secondary" id="ocrParse" type="button">Find items in this text</button>
+          <ul class="draft-list" id="ocrDrafts"></ul>
+          <button class="btn btn-primary" id="ocrAdd" type="button" hidden>Add selected to my tags</button>
+        </div>
+        <p class="hint small">Photos are read on your phone and never uploaded. Neat printing reads better than cursive.</p>
+      </div>
+
+      <!-- EXCEL / MANUAL -->
+      <div class="panel" role="tabpanel" id="panel-excel" aria-labelledby="tab-excel" hidden>
+        <form id="manualForm" class="manual-form" autocomplete="off">
+          <div class="pill-group" data-field="gender" role="group" aria-label="Gender">
+            <button type="button" class="pill" data-value="Boy">Boy</button>
+            <button type="button" class="pill" data-value="Girl">Girl</button>
+          </div>
+          <div class="field-grid">
+            <label>Size<input name="size" type="text" placeholder="3T, 12M, 6…" list="sizeList"></label>
+            <label>Price<span class="money"><input name="price" type="text" inputmode="decimal" placeholder="0.00" required></span></label>
+          </div>
+          <label>Description<input name="description" type="text" placeholder="Carter's puffer coat" maxlength="120"></label>
+          <div class="toggle-row">
+            <span>Discount</span>
+            <div class="pill-group yn" data-field="discount" role="group" aria-label="Discount">
+              <button type="button" class="pill" data-value="Y">Yes</button>
+              <button type="button" class="pill" data-value="N">No</button>
+            </div>
+          </div>
+          <div class="toggle-row">
+            <span>Donate if unsold</span>
+            <div class="pill-group yn" data-field="donate" role="group" aria-label="Donate">
+              <button type="button" class="pill" data-value="Y">Yes</button>
+              <button type="button" class="pill" data-value="N">No</button>
+            </div>
+          </div>
+          <button class="btn btn-primary" type="submit">＋ Add tag</button>
+        </form>
+        <datalist id="sizeList">
+          <option value="NB"><option value="3M"><option value="6M"><option value="9M"><option value="12M"><option value="18M"><option value="24M">
+          <option value="2T"><option value="3T"><option value="4T"><option value="5T"><option value="5"><option value="6"><option value="7"><option value="8">
+          <option value="10"><option value="12"><option value="14">
+        </datalist>
+
+        <div class="divider"><span>or import a spreadsheet</span></div>
+
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="sheetFile" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv">
+          <strong>📂 Choose .xlsx, .xls or .csv</strong>
+          <span>Columns: Gender, Size, Description, Price, Discount, Donate</span>
+        </label>
+        <p class="hint small">Need a starting point? <a href="templates/Little_Treasures_Tag_Template.xlsx" download>Excel template</a> · <a href="templates/Little_Treasures_Tag_Template.csv" download>CSV template</a></p>
+      </div>
+    </section>
+
+    <section class="queue" aria-labelledby="queueTitle">
+      <div class="queue-head">
+        <h2 id="queueTitle">Your tags <span class="count" id="queueCount">0</span></h2>
+        <div class="queue-actions">
+          <button class="link-btn" id="previewSheetBtn" type="button">Preview PDF</button>
+          <button class="link-btn danger" id="clearAllBtn" type="button">Clear all</button>
+        </div>
+      </div>
+      <div class="empty" id="emptyState">
+        <p><strong>No tags yet.</strong></p>
+        <p>Speak an item, snap a photo of your list, or import a spreadsheet. Your tags are saved on this phone automatically.</p>
+      </div>
+      <ol class="tag-list" id="tagList"></ol>
+    </section>
+  </main>
+
+  <!-- Sticky fulfillment bar -->
+  <footer class="fulfill-bar" id="fulfillBar">
+    <div class="fulfill-summary"><strong id="sumTags">0 tags</strong> · <span id="sumPages">0 pages</span></div>
+    <div class="fulfill-buttons">
+      <button class="btn btn-primary" id="downloadBtn" type="button">⬇ Download Free PDF (DIY)</button>
+      <button class="btn btn-outline" id="deliverBtn" type="button">No printer? Print &amp; Deliver</button>
+    </div>
+  </footer>
+
+  <!-- Bottom sheets -->
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <div class="sheet" id="tipSheet" role="dialog" aria-modal="true" aria-labelledby="tipTitle" hidden>
+    <div class="sheet-grip"></div>
+    <h3 id="tipTitle">🎉 Your PDF is ready</h3>
+    <p class="tip">Print at <strong>100% scale</strong> (not “fit to page”) on <strong>white cardstock (65lb–110lb)</strong> and cut along the dashed lines.</p>
+    <p class="hint small" id="tipFile"></p>
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="tipOpen" type="button">Open PDF</button>
+      <button class="btn btn-primary" data-close type="button">Got it</button>
+    </div>
+  </div>
+
+  <div class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+    <div class="sheet-grip"></div>
+    <h3 id="settingsTitle">Tag settings</h3>
+    <div class="settings-logo">
+      <span class="field-label">Logo at the top of each tag</span>
+      <img id="logoPreview" alt="Current tag logo">
+      <div class="btn-row">
+        <label class="btn btn-secondary file-btn">Upload logo
+          <input type="file" id="logoFile" accept="image/png,image/jpeg">
+        </label>
+        <button class="btn btn-ghost" id="logoReset" type="button">Use default</button>
+      </div>
+      <p class="hint small">PNG or JPG. It's stretched to a 184 × 40 pt banner, so a wide image looks best.</p>
+    </div>
+    <span class="field-label">Defaults for new items</span>
+    <div class="toggle-row">
+      <span>Discount</span>
+      <div class="pill-group yn" data-setting="discount" role="group" aria-label="Default discount">
+        <button type="button" class="pill" data-value="Y">Yes</button>
+        <button type="button" class="pill" data-value="N">No</button>
+      </div>
+    </div>
+    <div class="toggle-row">
+      <span>Donate if unsold</span>
+      <div class="pill-group yn" data-setting="donate" role="group" aria-label="Default donate">
+        <button type="button" class="pill" data-value="Y">Yes</button>
+        <button type="button" class="pill" data-value="N">No</button>
+      </div>
+    </div>
+    <button class="btn btn-primary" data-close type="button">Done</button>
+  </div>
+
+  <div class="sheet sheet-tall" id="orderSheet" role="dialog" aria-modal="true" aria-labelledby="orderTitle" hidden>
+    <div class="sheet-grip"></div>
+    <div id="orderStep">
+      <h3 id="orderTitle">Print &amp; Deliver</h3>
+      <p class="hint">We print your tags on white cardstock and get them to you in Louisville.</p>
+
+      <div class="price-box" aria-live="polite">
+        <div class="line"><span id="pPagesLabel">Cardstock printing (B&amp;W)</span><span id="pPrint">$0.00</span></div>
+        <div class="line" id="pCutLine" hidden><span>Pre-cutting</span><span id="pCut">$0.00</span></div>
+        <div class="line" id="pDelLine"><span id="pDelLabel">Delivery</span><span id="pDel">$0.00</span></div>
+        <div class="line total"><span>Total</span><span id="pTotal">$0.00</span></div>
+      </div>
+
+      <form id="orderForm" novalidate>
+        <label class="check-row">
+          <input type="checkbox" name="cut" id="optCut">
+          <span><strong>Cut tags for me</strong> <em id="cutRate">+$0.15/page</em></span>
+        </label>
+
+        <fieldset class="radio-group">
+          <legend>How do you want them?</legend>
+          <label class="radio-card">
+            <input type="radio" name="fulfillment" value="pickup" checked>
+            <span><strong>Porch pickup / sale meet-up</strong><em>$0.00</em></span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="fulfillment" value="delivery">
+            <span><strong>Local Louisville delivery</strong><em id="delRate">+$5.00 · FREE on 15+ pages</em></span>
+          </label>
+        </fieldset>
+
+        <label>Your name<input name="name" type="text" autocomplete="name" required></label>
+        <label>Consignor ID<input name="consignorId" id="orderConsignor" type="text" readonly></label>
+        <label>Phone number<input name="phone" type="tel" autocomplete="tel" inputmode="tel" required placeholder="(502) 555-0123"></label>
+        <label id="addressField" hidden>Louisville delivery address<textarea name="address" rows="2" autocomplete="street-address" placeholder="Street, city, ZIP"></textarea></label>
+        <label>Notes (optional)<input name="notes" type="text" placeholder="Need them by Thursday, gate code…"></label>
+
+        <fieldset class="radio-group pay">
+          <legend>How will you pay?</legend>
+          <label class="radio-chip"><input type="radio" name="payment" value="Venmo" checked><span>Venmo</span></label>
+          <label class="radio-chip"><input type="radio" name="payment" value="Cash App"><span>Cash App</span></label>
+          <label class="radio-chip"><input type="radio" name="payment" value="Cash"><span>Cash</span></label>
+        </fieldset>
+
+        <p class="form-error" id="orderError" role="alert" hidden></p>
+        <button class="btn btn-primary btn-block" type="submit" id="orderSubmit">Send my order</button>
+        <button class="btn btn-ghost btn-block" type="button" data-close>Cancel</button>
+      </form>
+    </div>
+
+    <div id="confirmStep" hidden>
+      <div class="confirm-badge" id="confirmBadge">✓</div>
+      <h3 id="confirmTitle">Order received!</h3>
+      <p id="confirmText"></p>
+      <div class="price-box">
+        <div class="line"><span>Order #</span><span id="cOrderId"></span></div>
+        <div class="line total"><span>Your total</span><span id="cTotal"></span></div>
+      </div>
+      <div id="payBox" class="pay-box"></div>
+      <div class="backup" id="backupBox">
+        <p class="hint small" id="backupHint">Want to be sure? Send the PDF straight to us too:</p>
+        <button class="btn btn-secondary btn-block" id="shareBtn" type="button">📤 Share PDF to us</button>
+        <div class="btn-row">
+          <a class="btn btn-ghost" id="smsLink" hidden>Text us</a>
+          <a class="btn btn-ghost" id="mailLink" hidden>Email us</a>
+          <button class="btn btn-ghost" id="saveCopyBtn" type="button">Save a copy</button>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" data-close type="button">Done</button>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toasts" aria-live="polite"></div>
+  <noscript><p class="notice">This app needs JavaScript turned on.</p></noscript>
+</body>
+</html>

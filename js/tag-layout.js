@@ -1,0 +1,370 @@
+/*
+ * Tag layout — a direct port of draw_tag() from
+ * Little_Treasures_Tag_Generator_Working_Version.py (ReportLab).
+ *
+ * All coordinates are PDF points with the origin at the bottom-left of a
+ * US Letter page (612 x 792), exactly like ReportLab. The same layout code
+ * drives two renderers: pdf-lib (the real PDF) and a <canvas> (live preview).
+ */
+(function (global) {
+  "use strict";
+
+  var PAGE_W = 612;
+  var PAGE_H = 792;
+  var TAG_W = PAGE_W / 3;   // 204
+  var TAG_H = PAGE_H / 3;   // 264
+  var MARGIN = 10;
+  var TAGS_PER_PAGE = 9;
+
+  var BAR_WIDTH = 1.05;     // Standard93(barWidth=1.05)
+  var BAR_HEIGHT = 32;      // Standard93(barHeight=32)
+  var CODE93_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%";
+
+  // Font metrics, filled in by init() from pdf-lib's built-in Helvetica AFM data
+  // so wrapping and centering are identical in the preview and the PDF.
+  var metrics = null;
+
+  async function init() {
+    if (metrics) return metrics;
+    var PDFLib = global.PDFLib;
+    var doc = await PDFLib.PDFDocument.create();
+    var regular = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+    var bold = await doc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+    metrics = { Helvetica: regular, "Helvetica-Bold": bold };
+    return metrics;
+  }
+
+  // ---- text helpers -------------------------------------------------------
+
+  var safeCharCache = {};
+  // Standard PDF fonts only cover WinAnsi; swap anything else for a close ASCII char.
+  function sanitize(text) {
+    var s = String(text == null ? "" : text);
+    if (!metrics) return s;
+    var out = "";
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (safeCharCache[ch] === undefined) {
+        try {
+          metrics.Helvetica.encodeText(ch);
+          safeCharCache[ch] = ch;
+        } catch (e) {
+          var plain = ch.normalize ? ch.normalize("NFKD").replace(/[̀-ͯ]/g, "") : "";
+          var ok = plain;
+          try { metrics.Helvetica.encodeText(plain); } catch (e2) { ok = ""; }
+          safeCharCache[ch] = ok;
+        }
+      }
+      out += safeCharCache[ch];
+    }
+    return out;
+  }
+
+  function stringWidth(text, font, size) {
+    return metrics[font].widthOfTextAtSize(text, size);
+  }
+
+  // Port of split_text(). Note: the Python measures with the canvas's current
+  // font at call time, which is always Helvetica 12 (set just before), even
+  // though the lines are then drawn at Helvetica 9. We keep that behavior.
+  function splitText(text, maxWidth) {
+    var words = String(text).split(/\s+/).filter(Boolean);
+    if (!words.length) return [""];
+    var lines = [];
+    var current = words[0];
+    for (var i = 1; i < words.length; i++) {
+      var test = current + " " + words[i];
+      if (stringWidth(test, "Helvetica", 12) <= maxWidth) {
+        current = test;
+      } else {
+        lines.push(current.trim());
+        current = words[i];
+      }
+    }
+    lines.push(current.trim());
+    return lines;
+  }
+
+  // ---- data helpers -------------------------------------------------------
+
+  function toNumber(v) {
+    if (typeof v === "number") return isFinite(v) ? v : 0;
+    var n = parseFloat(String(v == null ? "" : v).replace(/[^0-9.\-]/g, ""));
+    return isFinite(n) ? n : 0;
+  }
+
+  function formatPrice(price) {
+    return "$" + toNumber(price).toFixed(2);
+  }
+
+  function yn(v, fallback) {
+    var s = String(v == null ? "" : v).trim().toUpperCase();
+    if (s === "Y" || s === "N") return s;
+    return fallback;
+  }
+
+  // f"{consignor}{price}" or f"{consignor}{price}ND"
+  function barcodeInfo(tag, consignorId) {
+    var consignorStr = String(consignorId == null ? "" : consignorId).trim();
+    var formatted = formatPrice(tag.price);
+    var discounted = yn(tag.discount, "N") === "Y";
+    var data = consignorStr + formatted + (discounted ? "" : "ND");
+    // ReportLab Standard93.validate(): uppercase, silently drop unsupported chars.
+    var validated = data.toUpperCase().split("").filter(function (c) {
+      return CODE93_CHARS.indexOf(c) !== -1;
+    }).join("");
+    return { consignorStr: consignorStr, formattedPrice: formatted, discounted: discounted, data: data, validated: validated };
+  }
+
+  // Returns [[x, width], ...] bar runs, relative to the barcode's left edge.
+  function code93Bars(validated) {
+    if (!validated) return null;
+    var target = {};
+    global.JsBarcode(target, validated, { format: "CODE93" });
+    var modules = (target.encodings || []).map(function (e) { return e.data; }).join("");
+    if (!modules) return null;
+    var bars = [];
+    var i = 0;
+    while (i < modules.length) {
+      if (modules[i] === "1") {
+        var start = i;
+        while (i < modules.length && modules[i] === "1") i++;
+        bars.push([start * BAR_WIDTH, (i - start) * BAR_WIDTH]);
+      } else {
+        i++;
+      }
+    }
+    return { bars: bars, width: modules.length * BAR_WIDTH };
+  }
+
+  function descriptionLines(tag) {
+    return splitText(sanitize(tag.description || ""), TAG_W - 2 * MARGIN);
+  }
+
+  // Description lines start at consignor_y - 20 and move down; more than 3 lines
+  // runs into the barcode (which tops out at y - 178).
+  function layoutWarnings(tag) {
+    var w = [];
+    var lines = descriptionLines(tag).filter(Boolean);
+    if (lines.length > 3) w.push("Description is long and may overlap the barcode");
+    if (!(toNumber(tag.price) > 0)) w.push("No price");
+    return w;
+  }
+
+  // ---- the layout itself ----------------------------------------------------
+
+  /*
+   * r = renderer with:
+   *   image(x, y, w, h)                 bottom-left anchored, stretched
+   *   placeholderLogo(x, y, w, h)
+   *   circle(cx, cy, radius, filled)
+   *   text(str, x, y, font, size)       left-aligned at baseline
+   *   rect(x, y, w, h)                  filled black
+   */
+  function drawTag(r, tag, position, consignorId, hasLogo) {
+    var x = (position % 3) * TAG_W;
+    var y = PAGE_H - Math.floor(position / 3) * TAG_H;
+
+    // Logo: drawInlineImage(x + margin, y - 40 - margin, width=tag_width - 2*margin, height=40)
+    if (hasLogo) r.image(x + MARGIN, y - 40 - MARGIN, TAG_W - 2 * MARGIN, 40);
+    else r.placeholderLogo(x + MARGIN, y - 40 - MARGIN, TAG_W - 2 * MARGIN, 40);
+
+    // Gender circles
+    var boyX = x + TAG_W / 4;
+    var girlX = x + 3 * TAG_W / 4;
+    var circleY = y - MARGIN - 50;
+    var gender = String(tag.gender || "").toLowerCase();
+    r.circle(boyX, circleY, 5, gender === "boy");
+    r.circle(girlX, circleY, 5, gender === "girl");
+    r.text("Boy", boyX + 10, circleY - 5, "Helvetica-Bold", 11);
+    r.text("Girl", girlX + 10, circleY - 5, "Helvetica-Bold", 11);
+
+    // Donate=D
+    if (yn(tag.donate, "N") === "Y") {
+      r.text("Donate=D", x + MARGIN, y - MARGIN - 70, "Helvetica", 10);
+    }
+
+    // size / consignor (Helvetica 12, centered)
+    var size = sanitize(String(tag.size == null ? "" : tag.size).trim());
+    var centerX = x + TAG_W / 2;
+    if (size && size.toLowerCase() !== "nan") {
+      centeredText(r, "size " + size, centerX, y - MARGIN - 90, "Helvetica", 12);
+    }
+    var consignorY = y - MARGIN - 110;
+    centeredText(r, "consignor # " + sanitize(String(consignorId).trim()), centerX, consignorY, "Helvetica", 12);
+
+    // Description (Helvetica 9, centered, vertically offset by half its height)
+    var lines = descriptionLines(tag);
+    var lineHeight = 10;
+    var yText = consignorY - 2 * lineHeight;
+    yText -= (lines.length * lineHeight) / 2;
+    lines.forEach(function (line) {
+      if (line) centeredText(r, line, centerX, yText, "Helvetica", 9);
+      yText -= lineHeight;
+    });
+
+    // Code 93 barcode at y - margin - 200, centered, no quiet zone
+    var info = barcodeInfo(tag, consignorId);
+    var code = null;
+    try { code = code93Bars(info.validated); } catch (e) { code = null; }
+    var bcY = y - MARGIN - 200;
+    if (code) {
+      var bcX = x + (TAG_W - code.width) / 2;
+      code.bars.forEach(function (b) { r.rect(bcX + b[0], bcY, b[1], BAR_HEIGHT); });
+
+      var textY = bcY - 14;
+      var cs = sanitize(info.consignorStr);
+      if (info.discounted) {
+        r.text(cs, centerX - 52, textY, "Helvetica-Bold", 11);
+        r.text(info.formattedPrice, centerX + 14, textY, "Helvetica-Bold", 11);
+      } else {
+        r.text(cs, centerX - 64, textY, "Helvetica-Bold", 11);
+        centeredText(r, info.formattedPrice, centerX, textY, "Helvetica-Bold", 11);
+        r.text("No Disc", centerX + 64 - stringWidth("No Disc", "Helvetica-Bold", 11), textY, "Helvetica-Bold", 11);
+      }
+    } else {
+      centeredText(r, "Barcode Error", centerX, y - MARGIN - 195, "Helvetica", 8);
+    }
+  }
+
+  function centeredText(r, str, cx, y, font, size) {
+    r.text(str, cx - stringWidth(str, font, size) / 2, y, font, size);
+  }
+
+  // ---- pdf-lib renderer -------------------------------------------------------
+
+  async function loadLogoImage(doc, bytes, mime) {
+    if (!bytes) return null;
+    try {
+      if (/png/i.test(mime)) return await doc.embedPng(bytes);
+      if (/jpe?g/i.test(mime)) return await doc.embedJpg(bytes);
+      try { return await doc.embedPng(bytes); } catch (e) { return await doc.embedJpg(bytes); }
+    } catch (e) {
+      return null; // Python: except: pass
+    }
+  }
+
+  /*
+   * tags: [{gender, size, description, price, discount, donate}]
+   * logo: {bytes: Uint8Array, mime: string} or null
+   * returns Uint8Array of the finished PDF
+   */
+  async function buildPdf(tags, consignorId, logo) {
+    await init();
+    var PDFLib = global.PDFLib;
+    var doc = await PDFLib.PDFDocument.create();
+    doc.setTitle("Little Treasures Tags - Consignor " + consignorId);
+    doc.setCreator("Little Treasures Tag Maker");
+    var fonts = {
+      Helvetica: await doc.embedFont(PDFLib.StandardFonts.Helvetica),
+      "Helvetica-Bold": await doc.embedFont(PDFLib.StandardFonts.HelveticaBold)
+    };
+    var logoImage = logo ? await loadLogoImage(doc, logo.bytes, logo.mime) : null;
+    var black = PDFLib.rgb(0, 0, 0);
+
+    for (var i = 0; i < tags.length; i += TAGS_PER_PAGE) {
+      var page = doc.addPage([PAGE_W, PAGE_H]);
+      var r = pdfRenderer(page, fonts, logoImage, black);
+      for (var j = 0; j < TAGS_PER_PAGE && i + j < tags.length; j++) {
+        drawTag(r, tags[i + j], j, consignorId, !!logoImage);
+      }
+      drawDashedLines(page, black);
+    }
+    return doc.save();
+  }
+
+  function pdfRenderer(page, fonts, logoImage, black) {
+    return {
+      image: function (x, y, w, h) { page.drawImage(logoImage, { x: x, y: y, width: w, height: h }); },
+      placeholderLogo: function () { /* PDF without a logo: leave the banner area blank, like the Python fallback */ },
+      circle: function (cx, cy, radius, filled) {
+        page.drawEllipse({ x: cx, y: cy, xScale: radius, yScale: radius, borderColor: black, borderWidth: 1, color: filled ? black : undefined });
+      },
+      text: function (str, x, y, font, size) {
+        if (!str) return;
+        page.drawText(str, { x: x, y: y, size: size, font: fonts[font], color: black });
+      },
+      rect: function (x, y, w, h) {
+        page.drawRectangle({ x: x, y: y, width: w, height: h, color: black, borderWidth: 0 });
+      }
+    };
+  }
+
+  // draw_dashed_lines(): setDash(2, 2), 1pt lines at thirds
+  function drawDashedLines(page, black) {
+    for (var i = 1; i < 3; i++) {
+      var x = i * (PAGE_W / 3);
+      var y = i * (PAGE_H / 3);
+      page.drawLine({ start: { x: 0, y: y }, end: { x: PAGE_W, y: y }, thickness: 1, color: black, dashArray: [2, 2] });
+      page.drawLine({ start: { x: x, y: 0 }, end: { x: x, y: PAGE_H }, thickness: 1, color: black, dashArray: [2, 2] });
+    }
+  }
+
+  // ---- canvas preview renderer --------------------------------------------------
+
+  // Renders one tag (as if at grid position 0) onto a canvas.
+  function renderPreview(canvas, tag, consignorId, logoImg) {
+    if (!metrics) return;
+    var cssWidth = canvas.clientWidth || 204;
+    var scale = cssWidth / TAG_W;
+    var dpr = global.devicePixelRatio || 1;
+    canvas.width = Math.round(TAG_W * scale * dpr);
+    canvas.height = Math.round(TAG_H * scale * dpr);
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, TAG_W, TAG_H);
+
+    // Page coords -> canvas coords for position 0 (top-left tag).
+    function cy(y) { return PAGE_H - y; }
+
+    var hasLogo = !!(logoImg && logoImg.complete && logoImg.naturalWidth);
+    var r = {
+      image: function (x, y, w, h) { ctx.drawImage(logoImg, x, cy(y + h), w, h); },
+      placeholderLogo: function (x, y, w, h) {
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = "#bbb";
+        ctx.strokeRect(x + 0.5, cy(y + h) + 0.5, w - 1, h - 1);
+        ctx.fillStyle = "#999";
+        ctx.font = "9px Helvetica, Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("logo", x + w / 2, cy(y + h / 2) + 3);
+        ctx.restore();
+      },
+      circle: function (x, y, radius, filled) {
+        ctx.beginPath();
+        ctx.arc(x, cy(y), radius, 0, Math.PI * 2);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = "#000";
+        if (filled) { ctx.fillStyle = "#000"; ctx.fill(); }
+        ctx.stroke();
+      },
+      text: function (str, x, y, font, size) {
+        if (!str) return;
+        ctx.fillStyle = "#000";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.font = (font === "Helvetica-Bold" ? "bold " : "") + size + "px Helvetica, Arial, sans-serif";
+        ctx.fillText(str, x, cy(y));
+      },
+      rect: function (x, y, w, h) {
+        ctx.fillStyle = "#000";
+        ctx.fillRect(x, cy(y + h), w, h);
+      }
+    };
+    drawTag(r, tag, 0, consignorId, hasLogo);
+  }
+
+  global.LTLayout = {
+    PAGE_W: PAGE_W, PAGE_H: PAGE_H, TAG_W: TAG_W, TAG_H: TAG_H, TAGS_PER_PAGE: TAGS_PER_PAGE,
+    init: init,
+    buildPdf: buildPdf,
+    renderPreview: renderPreview,
+    barcodeInfo: barcodeInfo,
+    code93Bars: code93Bars,
+    formatPrice: formatPrice,
+    layoutWarnings: layoutWarnings,
+    toNumber: toNumber
+  };
+})(typeof window !== "undefined" ? window : globalThis);
