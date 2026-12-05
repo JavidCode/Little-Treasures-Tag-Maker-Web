@@ -154,7 +154,9 @@
     save(KEY.id, state.consignorId);
     idInput.classList.remove("needs");
     refreshOpenPreviews();
+    rerenderSoon();   // barcode-length warnings depend on the ID
   });
+  var rerenderSoon = debounce(function () { renderQueue(); }, 400);
   function requireConsignor() {
     if (state.consignorId) return true;
     idInput.classList.remove("needs");
@@ -188,6 +190,12 @@
 
   // Items may carry qty: N → N identical tags (each still editable on its own).
   function addTags(items, sourceLabel) {
+    var big = items.filter(function (it) { return qtyOf(it) >= 25; });
+    if (big.length) {
+      var total = items.reduce(function (a, it) { return a + qtyOf(it); }, 0);
+      var first = big[0];
+      if (!confirm("Make " + total + " tags? (" + qtyOf(first) + " × " + (String(first.description || "").trim() || "item") + (big.length > 1 ? " and more" : "") + ")")) return;
+    }
     var added = [];
     items.forEach(function (it) {
       for (var k = 0; k < qtyOf(it); k++) added.push(cleanTag(Object.assign({}, it, { id: null })));
@@ -242,7 +250,7 @@
   }
 
   function safeWarnings(t) {
-    try { return LTLayout.layoutWarnings(t); } catch (e) { return []; }
+    try { return LTLayout.layoutWarnings(t, state.consignorId || "0000"); } catch (e) { return []; }
   }
 
   function renderQueue() {
@@ -688,14 +696,23 @@
       var wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
       // Prefer a sheet named "Data" (the Little Treasures inventory workbook), else the first sheet with item columns.
       var names = wb.SheetNames.slice().sort(function (a, b) { return (/^data$/i.test(b.trim()) ? 1 : 0) - (/^data$/i.test(a.trim()) ? 1 : 0); });
-      var rows = null, map = null;
+      var rows = null, map = null, headerOnly = false;
       for (var i = 0; i < names.length; i++) {
         var r = XLSX.utils.sheet_to_json(wb.Sheets[names[i]], { defval: "", raw: true });
-        if (!r.length) continue;
+        if (!r.length) {
+          // Column names but no rows yet?
+          var head = (XLSX.utils.sheet_to_json(wb.Sheets[names[i]], { header: 1 })[0] || []);
+          var hm = {}; head.forEach(function (h) { hm[h] = ""; });
+          var hmap = mapHeaders(hm);
+          if (hmap.description || hmap.price) headerOnly = true;
+          continue;
+        }
         var m = mapHeaders(r[0]);
         if (m.description || m.price) { rows = r; map = m; break; }
       }
-      if (!rows) throw new Error("Couldn't find Description / Price columns. Use the template's column names.");
+      if (!rows) throw new Error(headerOnly
+        ? "That sheet has the column names but no items yet. Fill in a row per item, then import it."
+        : "Couldn't find Description / Price columns. Use the template's column names.");
       var skipped = 0;
       var d = defaults();
       var items = [];
@@ -1032,7 +1049,11 @@
   $("#saveCopyBtn").addEventListener("click", function () { if (lastOrder) triggerDownload(lastOrder.file, lastOrder.fileName); });
 
   // ---------------------------------------------------------------- boot
-  state.tags = (Array.isArray(state.tags) ? state.tags : []).map(cleanTag);
+  // Saved data can be anything (old versions, manual edits): keep only real tag objects.
+  state.tags = (Array.isArray(state.tags) ? state.tags : [])
+    .filter(function (t) { return t && typeof t === "object" && !Array.isArray(t); })
+    .map(cleanTag);
+  if (!state.settings || typeof state.settings !== "object") state.settings = { discount: "N", donate: "N" };
   loadLogo();
   renderQueue();
   if (window.LTLayout) {

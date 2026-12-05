@@ -52,5 +52,18 @@ assert.deepStrictEqual(P.splitOcrLines("Gender Size Description Price\nB 3T shir
   console.log("quantity tests passed");
 }
 
+
+// Edge cases found by fuzzing
+{
+  const d = (t) => { const r = P.parseItem(t); return [r.description, r.price]; };
+  assert.deepStrictEqual(d("1,200 dollars crib"), ["Crib", 1200]);
+  assert.deepStrictEqual(d("12.999 dollars"), ["", 13]);
+  assert.deepStrictEqual(d("Boy, size 3T coat, 12 dollars! yes discount."), ["Coat", 12]);
+  assert.deepStrictEqual(d("$"), ["", 0]);
+  assert.deepStrictEqual(d("2 dollars 50"), ["", 2.5]);
+  assert.deepStrictEqual(P.splitItems("Next brand shirt 3 dollars next item girl dress 4 dollars"), ["Next brand shirt 3 dollars", "girl dress 4 dollars"]);
+  console.log("edge-case tests passed");
+}
+
 console.log(fail ? fail + " failures" : "all parser tests passed");
 process.exit(fail ? 1 : 0);

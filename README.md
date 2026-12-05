@@ -75,6 +75,7 @@ js/logo-data.js          logo.png embedded as base64 so the PDF logo works even 
 templates/               Excel + CSV import templates
 tools/make_template.py   rebuilds the templates (python tools/make_template.py)
 tests/parser.test.js     node tests/parser.test.js
+tests/break.layout.js    edge-case layout checks (needs pdf-lib + jsbarcode@3.12: npm i pdf-lib jsbarcode)
 ```
 
 Libraries load from CDNs: pdf-lib 1.17.1 and JsBarcode 3.12.3 when the page opens.

@@ -68,7 +68,17 @@
   // font at call time, which is always Helvetica 12 (set just before), even
   // though the lines are then drawn at Helvetica 9. We keep that behavior.
   function splitText(text, maxWidth) {
-    var words = String(text).split(/\s+/).filter(Boolean);
+    var words = [];
+    // Hard-break any single word too wide for the tag (URLs, run-together text).
+    String(text).split(/\s+/).filter(Boolean).forEach(function (w) {
+      while (stringWidth(w, "Helvetica", 12) > maxWidth && w.length > 1) {
+        var n = w.length - 1;
+        while (n > 1 && stringWidth(w.slice(0, n), "Helvetica", 12) > maxWidth) n--;
+        words.push(w.slice(0, n));
+        w = w.slice(n);
+      }
+      words.push(w);
+    });
     if (!words.length) return [""];
     var lines = [];
     var current = words[0];
@@ -117,6 +127,12 @@
   }
 
   // Returns [[x, width], ...] bar runs, relative to the barcode's left edge.
+  // Bars use ReportLab's 1.05pt module. If that would be wider than the tag
+  // (long ID + big price), shrink the module down to MIN_BAR_WIDTH so the
+  // barcode never prints onto the neighbouring tag; past that it's "too long".
+  var MIN_BAR_WIDTH = 0.8;
+  var MAX_BARCODE_WIDTH = TAG_W - 2 * MARGIN;
+
   function code93Bars(validated) {
     if (!validated) return null;
     var target = {};
@@ -129,12 +145,18 @@
       if (modules[i] === "1") {
         var start = i;
         while (i < modules.length && modules[i] === "1") i++;
-        bars.push([start * BAR_WIDTH, (i - start) * BAR_WIDTH]);
+        bars.push([start, i - start]);
       } else {
         i++;
       }
     }
-    return { bars: bars, width: modules.length * BAR_WIDTH };
+    var bw = Math.min(BAR_WIDTH, MAX_BARCODE_WIDTH / modules.length);
+    if (bw < MIN_BAR_WIDTH) return { tooLong: true };
+    return {
+      bars: bars.map(function (b) { return [b[0] * bw, b[1] * bw]; }),
+      width: modules.length * bw,
+      moduleWidth: bw
+    };
   }
 
   function descriptionLines(tag) {
@@ -143,11 +165,16 @@
 
   // Description lines start at consignor_y - 20 and move down; more than 3 lines
   // runs into the barcode (which tops out at y - 178).
-  function layoutWarnings(tag) {
+  function layoutWarnings(tag, consignorId) {
     var w = [];
     var lines = descriptionLines(tag).filter(Boolean);
     if (lines.length > 3) w.push("Description is long and may overlap the barcode");
     if (!(toNumber(tag.price) > 0)) w.push("No price");
+    if (consignorId !== undefined) {
+      var code = null;
+      try { code = code93Bars(barcodeInfo(tag, consignorId).validated); } catch (e) { code = null; }
+      if (!code || code.tooLong) w.push("Barcode too long — shorten the price or Consignor ID");
+    }
     return w;
   }
 
@@ -188,7 +215,11 @@
     var size = sanitize(String(tag.size == null ? "" : tag.size).trim());
     var centerX = x + TAG_W / 2;
     if (size && size.toLowerCase() !== "nan") {
-      centeredText(r, "size " + size, centerX, y - MARGIN - 90, "Helvetica", 12);
+      // Shrink an unusually long size to fit, then trim it.
+      var sizeText = "size " + size, sizePt = 12, maxW = TAG_W - 2 * MARGIN;
+      while (sizePt > 8 && stringWidth(sizeText, "Helvetica", sizePt) > maxW) sizePt -= 0.5;
+      while (sizeText.length > 6 && stringWidth(sizeText, "Helvetica", sizePt) > maxW) sizeText = sizeText.slice(0, -2) + "…";
+      centeredText(r, sizeText, centerX, y - MARGIN - 90, "Helvetica", sizePt);
     }
     var consignorY = y - MARGIN - 110;
     centeredText(r, "consignor # " + sanitize(String(consignorId).trim()), centerX, consignorY, "Helvetica", 12);
@@ -208,23 +239,35 @@
     var code = null;
     try { code = code93Bars(info.validated); } catch (e) { code = null; }
     var bcY = y - MARGIN - 200;
-    if (code) {
+    if (code && !code.tooLong) {
       var bcX = x + (TAG_W - code.width) / 2;
       code.bars.forEach(function (b) { r.rect(bcX + b[0], bcY, b[1], BAR_HEIGHT); });
-
-      var textY = bcY - 14;
-      var cs = sanitize(info.consignorStr);
-      if (info.discounted) {
-        r.text(cs, centerX - 52, textY, "Helvetica-Bold", 11);
-        r.text(info.formattedPrice, centerX + 14, textY, "Helvetica-Bold", 11);
-      } else {
-        r.text(cs, centerX - 64, textY, "Helvetica-Bold", 11);
-        centeredText(r, info.formattedPrice, centerX, textY, "Helvetica-Bold", 11);
-        r.text("No Disc", centerX + 64 - stringWidth("No Disc", "Helvetica-Bold", 11), textY, "Helvetica-Bold", 11);
-      }
+      drawBarcodeText(r, info, centerX, bcY - 14, bcX, code.width);
     } else {
-      centeredText(r, "Barcode Error", centerX, y - MARGIN - 195, "Helvetica", 8);
+      centeredText(r, code && code.tooLong ? "Barcode too long" : "Barcode Error", centerX, y - MARGIN - 195, "Helvetica", 8);
     }
+  }
+
+  // Python positions (ID at center-52/-64, price at +14/centered, "No Disc" at +64).
+  // Only if a long ID or price would make those overlap do we fall back to
+  // spreading the parts across the barcode width.
+  function drawBarcodeText(r, info, cx, textY, bcX, bcW) {
+    var F = "Helvetica-Bold", pt = 11, gap = 4;
+    var cs = sanitize(info.consignorStr), pr = info.formattedPrice;
+    function w(t) { return stringWidth(t, F, pt); }
+    var parts = info.discounted
+      ? [[cs, cx - 52], [pr, cx + 14]]
+      : [[cs, cx - 64], [pr, cx - w(pr) / 2], ["No Disc", cx + 64 - w("No Disc")]];
+    var overlaps = parts.some(function (p, i) { return i > 0 && parts[i - 1][1] + w(parts[i - 1][0]) + gap > p[1]; });
+    if (overlaps) {
+      var left = Math.min(bcX, cx - 64), right = Math.max(bcX + bcW, cx + 64);
+      var total = parts.reduce(function (a, p) { return a + w(p[0]); }, 0);
+      while (pt > 8 && total + gap * (parts.length - 1) > right - left) { pt -= 0.5; total = parts.reduce(function (a, p) { return a + w(p[0]); }, 0); }
+      var space = (right - left - total) / Math.max(1, parts.length - 1);
+      var xx = left;
+      parts = parts.map(function (p) { var q = [p[0], xx]; xx += w(p[0]) + space; return q; });
+    }
+    parts.forEach(function (p) { r.text(p[0], p[1], textY, F, pt); });
   }
 
   function centeredText(r, str, cx, y, font, size) {
@@ -365,6 +408,8 @@
     code93Bars: code93Bars,
     formatPrice: formatPrice,
     layoutWarnings: layoutWarnings,
-    toNumber: toNumber
+    toNumber: toNumber,
+    drawTag: drawTag,           // exposed for tests (tests/layout.test.js)
+    stringWidth: function (t, f, s) { return stringWidth(t, f, s); }
   };
 })(typeof window !== "undefined" ? window : globalThis);

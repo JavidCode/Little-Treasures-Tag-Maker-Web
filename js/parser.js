@@ -117,7 +117,7 @@
     // "2 each", "2 dollars each", "2.50 apiece"
     if ((m = state.text.match(/\b(\d+(?:\.\d{1,2})?)\s*(?:dollars?|bucks?)?\s*(?:each|apiece|a\s+piece)\b/i))) { cut(state, m); return parseFloat(m[1]); }
     // 12 dollars (and) 50 (cents) | 12 dollars
-    if ((m = state.text.match(/\b(\d+(?:\.\d{1,2})?)\s*(?:dollars?|bucks?|usd)\b(?:\s*(?:and\s*)?(\d{1,2})\s*(?:cents?)?\b)?/i))) {
+    if ((m = state.text.match(/(?:^|[^\d.])(\d+(?:\.\d+)?)\s*(?:dollars?|bucks?|usd)\b(?:\s*(?:and\s*)?(\d{1,2})\s*(?:cents?)?\b(?!\s*(?:dollars?|bucks?)))?/i))) {
       cut(state, m);
       return parseFloat(m[1]) + (m[2] ? parseInt(m[2], 10) / 100 : 0);
     }
@@ -181,6 +181,9 @@
       .trim();
     // Trim trailing "and"/"price" fragments left after removals
     s = s.replace(/[\s,]+(?:and|price|priced|for)$/i, "").replace(/^(?:and|price)[\s,]+/i, "");
+    // drop stray punctuation left behind ("Coat, !") and punctuation-only results ("$")
+    s = s.replace(/(^|[\s,])[!?.;:$]+(?=[\s,]|$)/g, "$1").replace(/[\s,]+$/, "").replace(/^[\s,]+/, "").trim();
+    if (!/[a-z0-9]/i.test(s)) s = "";
     if (s) s = s.charAt(0).toUpperCase() + s.slice(1);
     return s;
   }
@@ -212,6 +215,7 @@
         return n == null ? m : pre + n;
       });
     }
+    raw = raw.replace(/(\d),(\d{3})(?!\d)/g, "$1$2");   // "1,200" -> "1200"
     var state = { text: " " + normalizeNumberWords(raw) + " " };
 
     var discount = takeFlag(state, "discount(?:ed)?|disc|discounts|half\\s*price");
@@ -242,8 +246,9 @@
   // Split a long transcript into separate items on "next", "next item", "new item", "then".
   function splitItems(transcript) {
     return String(transcript || "")
+      .replace(/^\s*next\b(?!\s+(?:item|one)\b)/i, "\u0001")   // keep a leading "Next" (the brand)
       .split(/\b(?:next\s+item|new\s+item|another\s+item|next\s+one|next|item\s+number\s+\w+)\b|[\n;]+/i)
-      .map(function (s) { return s.trim(); })
+      .map(function (s) { return s.replace("\u0001", "Next").trim(); })
       .filter(function (s) { return /[a-z0-9]/i.test(s); });
   }
 
