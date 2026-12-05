@@ -7,7 +7,8 @@
   var LIBS = {
     tesseract: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
     xlsx: "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",
-    emailjs: "https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js"
+    emailjs: "https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js",
+    exceljs: "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"
   };
   var KEY = {
     id: "lt.v1.consignorId", tags: "lt.v1.tags", settings: "lt.v1.settings",
@@ -21,7 +22,7 @@
     consignorId: load(KEY.id, ""),
     tags: load(KEY.tags, []),
     batches: load(KEY.batches, []),   // quick price-tag batches
-    settings: Object.assign({ discount: "N", donate: "N", handsFree: false, tab: "speak", mode: "full" }, load(KEY.settings, {})),
+    settings: Object.assign({ discount: "N", donate: "N", handsFree: false, tab: "speak", mode: "full", share: 70, sellPct: 75 }, load(KEY.settings, {})),
     customLogo: load(KEY.logo, null), // {dataUrl, mime}
     customer: load(KEY.customer, {})
   };
@@ -291,6 +292,7 @@
     $("#sumTags").textContent = plural(n, "tag");
     $("#sumPages").textContent = plural(pages(n), "page");
     $("#downloadBtn").disabled = $("#deliverBtn").disabled = n === 0;
+    paintEarnings();
   }
 
   function renderPreview(card, tag) {
@@ -746,7 +748,7 @@
       await loadScript(LIBS.xlsx);
       var wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
       // Prefer a sheet named "Data" (the Little Treasures inventory workbook), else the first sheet with item columns.
-      var names = wb.SheetNames.slice().sort(function (a, b) { return (/^data$/i.test(b.trim()) ? 1 : 0) - (/^data$/i.test(a.trim()) ? 1 : 0); });
+      var names = wb.SheetNames.slice().sort(function (a, b) { return (/^(data|items)$/i.test(b.trim()) ? 1 : 0) - (/^(data|items)$/i.test(a.trim()) ? 1 : 0); });
       var rows = null, map = null, headerOnly = false;
       for (var i = 0; i < names.length; i++) {
         var r = XLSX.utils.sheet_to_json(wb.Sheets[names[i]], { defval: "", raw: true });
@@ -1046,6 +1048,71 @@
     updateSummary();
   }
   $all(".mode-switch [data-mode]").forEach(function (b) { b.addEventListener("click", function () { setMode(b.dataset.mode); }); });
+
+  // ---------------------------------------------------------------- earnings + tracking spreadsheet
+  // Counts every tag you've made, in both modes: that's what you're selling.
+  function allTags() { return state.tags.concat(expandBatches()); }
+  function clampPct(v, lo, d) { v = parseInt(v, 10); return isFinite(v) ? Math.max(lo, Math.min(100, v)) : d; }
+  var shareInput = $("#sharePct"), sellInput = $("#sellPct");
+  shareInput.value = clampPct(state.settings.share, 1, 70);
+  sellInput.value = clampPct(state.settings.sellPct, 10, 75);
+  function paintEarnings() {
+    if (!shareInput) return;
+    var tags = allTags(), n = tags.length;
+    $("#earnings").hidden = n === 0;
+    if (!n) return;
+    var share = clampPct(shareInput.value, 1, 70) / 100, sell = clampPct(sellInput.value, 10, 75) / 100;
+    var value = 0, disc = 0;
+    tags.forEach(function (t) { var p = parsePrice(t.price); value += p; if (yn(t.discount, "N") === "Y") disc += p; });
+    var both = state.tags.length && state.batches.length;
+    $("#earnScope").textContent = both ? "All your tags: " + plural(state.tags.length, "full tag") + " + " + plural(batchTotal(), "quick price tag") + "." : "";
+    $("#earnScope").hidden = !both;
+    $("#earnTags").textContent = n;
+    $("#earnValue").textContent = "$" + Math.round(value).toLocaleString();
+    $("#earnAll").textContent = money(value * share);
+    $("#earnDiscRow").hidden = disc === 0;
+    $("#earnDisc").textContent = money((value - disc * 0.5) * share);
+    $("#sellOut").textContent = Math.round(sell * 100) + "%";
+    $("#earnWhatIf").textContent = money(value * sell * share);
+  }
+  function saveEarnSettings() {
+    state.settings.share = clampPct(shareInput.value, 1, 70);
+    state.settings.sellPct = clampPct(sellInput.value, 10, 75);
+    save(KEY.settings, state.settings);
+  }
+  shareInput.addEventListener("input", function () { paintEarnings(); saveEarnSettings(); });
+  shareInput.addEventListener("change", function () { shareInput.value = clampPct(shareInput.value, 1, 70); paintEarnings(); saveEarnSettings(); });
+  sellInput.addEventListener("input", function () { paintEarnings(); saveEarnSettings(); });
+  $("#earnings").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-share-step]"); if (!b) return;
+    shareInput.value = clampPct(clampPct(shareInput.value, 1, 70) + parseInt(b.dataset.shareStep, 10), 1, 70);
+    paintEarnings(); saveEarnSettings();
+  });
+
+  $("#trackBtn").addEventListener("click", async function () {
+    var btn = this, label = btn.textContent;
+    btn.disabled = true; btn.textContent = "Making your spreadsheet…";
+    try {
+      await loadScript(LIBS.exceljs);
+      var items = state.tags.map(function (t) { return Object.assign({}, t, { qty: 1 }); })
+        .concat(state.batches.map(function (b) {
+          return { gender: b.gender, size: b.size, description: "", price: b.price, discount: b.discount,
+            donate: b.donate, qty: b.qty, notes: "Quick price tag: size & description written by hand" };
+        }));
+      var wb = LTWorkbook.build(window.ExcelJS, {
+        items: items, consignorId: state.consignorId, share: clampPct(shareInput.value, 1, 70) / 100,
+        sellThrough: clampPct(sellInput.value, 10, 75) / 100, title: "Seller Workbook"
+      });
+      var buf = await wb.xlsx.writeBuffer();
+      var name = "TagJot_Seller_Workbook_" + (state.consignorId || "me").replace(/[^A-Za-z0-9\-]/g, "_") + "_" + stamp().slice(0, 8) + ".xlsx";
+      triggerDownload(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), name);
+      toast("Saved " + name + ". Open it in Excel, Google Sheets or Numbers.", { ms: 6000 });
+    } catch (e) {
+      toast(e.message || "Couldn't make the spreadsheet.", { error: true });
+    } finally {
+      btn.disabled = false; btn.textContent = label;
+    }
+  });
 
   // ---------------------------------------------------------------- PDF
   function pdfName() { return "Little_Treasures_Tag_" + state.consignorId.replace(/[^A-Za-z0-9\-]/g, "_") + "_" + stamp() + ".pdf"; }

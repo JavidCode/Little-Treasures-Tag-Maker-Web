@@ -42,6 +42,26 @@ the forms, voice, photo, spreadsheet import and editing a tag. The seller sees a
 Tags saved before this rule are flagged, and they block Download and Print & Deliver until they're fixed.
 To allow cents, set `wholeDollarsOnly: false` in `js/config.js`.
 
+**💰 What you could make:** once there are tags, a card shows the tag count and the total of the tag prices.
+It also shows the seller's share. The share defaults to 70% and can be changed; it is saved on the phone.
+It shows the payout if everything sells, the payout if discount items sell at half price,
+and a slider for "what if 75% sells". It counts both full tags and quick price tags.
+
+**Tracking spreadsheet:** *Download my tracking spreadsheet* builds an `.xlsx` (ExcelJS, loaded on first use)
+from the seller's tags. Identical tags are grouped into one row with a Qty. It has these tabs:
+
+| Tab | What it's for |
+|---|---|
+| Summary | Settings (share %, half-price discount, a what-if sell-through) and live totals: what you could make and results after the sale |
+| Items | The inventory, with dropdowns, a whole-dollar check on Price, an optional Status column and calculated tag value / your share |
+| Sales Log | Each day's running payout from the seller report, turned into sold-that-day and still-unsold amounts |
+| Reconcile | A check by price (tagged / sold / rejected / should come back / came back / missing). Sale barcodes only hold the ID and price, so this is the only way to match the report to items |
+| Size Guide | Rack sizes |
+
+The same workbook, with example rows, is the **Excel template** (`templates/Little_Treasures_Tag_Template.xlsx`),
+and it imports straight back into the app (it reads the `Items` sheet). Formulas use plain ranges, so they work in
+Excel, Google Sheets and Numbers. Rebuild the template with `npm i exceljs@4.4.0 && node tools/make_templates.js`.
+
 **📏 Rack size guide:** a sheet with the sale's rack sizing (from a past sale post) opens from the Size fields
 and the footer. The size suggestions use the rack sizes.
 
@@ -104,13 +124,14 @@ icons/                   TagJot app icon (SVG + PNG); manifest.webmanifest for "
 js/logo-data.js          logo.png embedded as base64 so the PDF logo works even from file://
                          (after replacing logo.png, run: python tools/embed_logo.py)
 templates/               Excel + CSV import templates
-tools/make_template.py   rebuilds the templates (python tools/make_template.py)
+js/workbook.js           seller workbook builder (ExcelJS), shared by the app and tools/make_templates.js
+tools/make_templates.js  rebuilds the Excel + CSV templates (needs exceljs: npm i exceljs@4.4.0)
 tests/parser.test.js     node tests/parser.test.js
 tests/break.layout.js    edge-case layout checks (needs pdf-lib + jsbarcode@3.12: npm i pdf-lib jsbarcode)
 ```
 
 Libraries load from CDNs: pdf-lib 1.17.1 and JsBarcode 3.12.3 when the page opens.
-Tesseract.js 5, SheetJS 0.20.3 and EmailJS load only when they are first used.
+Tesseract.js 5, SheetJS 0.20.3, ExcelJS 4.4.0 and EmailJS load only when they are first used.
 Note that JsBarcode **3.12+** is required, because earlier versions have no CODE93.
 
 ## How the tags match the Python version

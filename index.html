@@ -17,6 +17,7 @@
   <script defer src="js/logo-data.js"></script>
   <script defer src="js/parser.js"></script>
   <script defer src="js/tag-layout.js"></script>
+  <script defer src="js/workbook.js"></script>
   <script defer src="js/app.js"></script>
 </head>
 <body>
@@ -259,6 +260,31 @@
       <ol class="tag-list" id="tagList"></ol>
     </section>
     </div>
+
+    <section class="card earnings" id="earnings" aria-labelledby="earnTitle" hidden>
+      <h2 id="earnTitle">💰 What you could make</h2>
+      <p class="hint small" id="earnScope"></p>
+      <div class="earn-grid">
+        <div><span class="earn-num" id="earnTags">0</span><span class="earn-lbl">tags</span></div>
+        <div><span class="earn-num" id="earnValue">$0</span><span class="earn-lbl">total of your prices</span></div>
+      </div>
+      <div class="toggle-row">
+        <span>Your share of each sale<em class="opt">The sale keeps the rest</em></span>
+        <div class="stepper pct">
+          <button type="button" data-share-step="-5" aria-label="Lower share">−</button>
+          <input id="sharePct" type="number" inputmode="numeric" min="1" max="100" value="70" aria-label="Your share percent"><b>%</b>
+          <button type="button" data-share-step="5" aria-label="Raise share">+</button>
+        </div>
+      </div>
+      <ul class="earn-lines">
+        <li><span>If everything sells</span><strong id="earnAll">$0.00</strong></li>
+        <li id="earnDiscRow"><span>If discount items sell at half price</span><strong id="earnDisc">$0.00</strong></li>
+        <li class="whatif"><span>If <output id="sellOut">75%</output> sells</span><strong id="earnWhatIf">$0.00</strong></li>
+      </ul>
+      <input type="range" id="sellPct" min="10" max="100" step="5" value="75" aria-label="How much you think will sell">
+      <button class="btn btn-secondary btn-block" id="trackBtn" type="button">⬇ Download my tracking spreadsheet</button>
+      <p class="hint small">Track daily payouts and what comes back after the sale. Sale barcodes only hold your ID and price, so it checks your items by price.</p>
+    </section>
 
     <footer class="site-footer">
       <nav class="footer-links" aria-label="Helpful links">
