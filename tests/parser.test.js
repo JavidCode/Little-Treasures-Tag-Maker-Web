@@ -39,5 +39,18 @@ assert.deepStrictEqual(P.splitOcrLines("Gender Size Description Price\nB 3T shir
   console.log("ocr clean-up tests passed");
 }
 
+
+// Quantity: several identical tags
+{
+  const q = (t) => { const r = P.parseItem(t); return [r.qty, r.description, r.price, r.donate]; };
+  assert.deepStrictEqual(q("5 t shirts 2 each donate"), [5, "T-shirts", 2, "Y"]);
+  assert.deepStrictEqual(q("five t shirts two dollars each"), [5, "T-shirts", 2, "N"]);
+  assert.deepStrictEqual(q("3 at 2 dollars each"), [3, "", 2, "N"]);          // description left blank to write in later
+  assert.deepStrictEqual(q("board books x4 1 dollar"), [4, "Board books", 1, "N"]);
+  assert.deepStrictEqual(q("6 rain boots 4 dollars"), [1, "6 rain boots", 4, "N"]); // no "each" -> not a count
+  assert.strictEqual(P.parseItem("Boy size 3T Carter's coat 12 dollars").qty, 1);
+  console.log("quantity tests passed");
+}
+
 console.log(fail ? fail + " failures" : "all parser tests passed");
 process.exit(fail ? 1 : 0);

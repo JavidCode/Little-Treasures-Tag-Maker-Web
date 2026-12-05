@@ -86,7 +86,9 @@
     };
   }
   function describe(t) {
-    return [t.gender, t.size, t.description || "(no description)", money(t.price)].filter(Boolean).join(" · ");
+    var q = qtyOf(t);
+    return (q > 1 ? q + " × " : "") +
+      [t.gender, t.size, t.description || "(write description later)", money(parsePrice(t.price))].filter(Boolean).join(" · ");
   }
 
   var scriptPromises = {};
@@ -179,15 +181,26 @@
   selectTab(state.settings.tab || "speak");
 
   // ---------------------------------------------------------------- queue
+  function qtyOf(it) {
+    var n = parseInt(it && it.qty, 10);
+    return isFinite(n) ? Math.max(1, Math.min(100, n)) : 1;
+  }
+
+  // Items may carry qty: N → N identical tags (each still editable on its own).
   function addTags(items, sourceLabel) {
-    var added = items.map(cleanTag);
+    var added = [];
+    items.forEach(function (it) {
+      for (var k = 0; k < qtyOf(it); k++) added.push(cleanTag(Object.assign({}, it, { id: null })));
+    });
     if (!added.length) return;
     added.forEach(function (t) { t._fresh = true; });
     state.tags = state.tags.concat(added);
     saveTagsSoon();
     renderQueue();
     var ids = added.map(function (t) { return t.id; });
-    var msg = added.length === 1 ? "Added: " + describe(added[0]) : "Added " + added.length + " tags" + (sourceLabel ? " from " + sourceLabel : "");
+    var msg = added.length === 1 ? "Added: " + describe(added[0])
+      : items.length === 1 ? "Added " + added.length + " tags: " + describe(added[0])
+      : "Added " + added.length + " tags" + (sourceLabel ? " from " + sourceLabel : "");
     toast(msg, {
       action: "Undo",
       onAction: function () {
@@ -623,15 +636,26 @@
       paintPills(g, manual[f]);
     });
   });
+  form.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-step]");
+    if (!b) return;
+    form.qty.value = Math.max(1, Math.min(100, (parseInt(form.qty.value, 10) || 1) + parseInt(b.dataset.step, 10)));
+    paintAddLabel();
+  });
+  function paintAddLabel() {
+    var n = qtyOf({ qty: form.qty.value });
+    form.querySelector('button[type="submit"]').textContent = n > 1 ? "＋ Add " + n + " tags" : "＋ Add tag";
+  }
+  form.qty.addEventListener("input", paintAddLabel);
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     var desc = form.description.value.trim();
     var priceRaw = form.price.value.trim();
     if (!desc && !priceRaw) { form.description.focus(); toast("Add a description and price.", { error: true }); return; }
     if (!priceRaw) { form.price.focus(); toast("Add a price.", { error: true }); return; }
-    addTags([{ gender: manual.gender, size: form.size.value, description: desc, price: priceRaw, discount: manual.discount, donate: manual.donate }]);
+    addTags([{ qty: form.qty.value, gender: manual.gender, size: form.size.value, description: desc, price: priceRaw, discount: manual.discount, donate: manual.donate }]);
     // keep gender + size for fast batch entry
-    form.description.value = ""; form.price.value = "";
+    form.description.value = ""; form.price.value = ""; form.qty.value = "1"; paintAddLabel();
     form.description.focus();
   });
 
@@ -643,7 +667,8 @@
     price: /^(price|amount|cost|saleprice)$/,
     discount: /^(discount|disc|discountyn|halfprice)$/,
     donate: /^(donate|donation|donateyn)$/,
-    include: /^(inclusionflag|include|print)$/
+    include: /^(inclusionflag|include|print)$/,
+    qty: /^(qty|quantity|count|howmany|tags)$/
   };
   function mapHeaders(row) {
     var map = {};
@@ -680,6 +705,7 @@
         if (!desc && (priceVal === "" || priceVal == null)) return; // empty / pre-numbered rows
         if (map.include && yn(row[map.include], "Y") === "N") { skipped++; return; }
         items.push({
+          qty: map.qty ? row[map.qty] : 1,
           gender: map.gender ? row[map.gender] : "",
           size: map.size ? row[map.size] : "",
           description: desc,

@@ -47,7 +47,7 @@
           <span class="mic-label" id="micLabel">Tap to speak an item</span>
         </button>
         <p class="hint example">Try: <q>Boy, size 3T, Carter's coat, 12 dollars, yes discount, yes donate</q></p>
-        <p class="hint">Say <strong>“next item”</strong> to add several in one go.</p>
+        <p class="hint">Say <strong>“next item”</strong> to add several in one go.<br>Several of the same? <q>5 T-shirts, 2 dollars each</q> makes 5 tags.</p>
         <div class="transcript" id="transcript" aria-live="polite" hidden></div>
         <label class="switch-row">
           <input type="checkbox" id="handsFree">
@@ -98,7 +98,15 @@
             <label>Size<input name="size" type="text" placeholder="3T, 12M, 6…" list="sizeList"></label>
             <label>Price<span class="money"><input name="price" type="text" inputmode="decimal" placeholder="0.00" required></span></label>
           </div>
-          <label>Description<input name="description" type="text" placeholder="Carter's puffer coat" maxlength="120"></label>
+          <label>Description <em class="opt">(optional, or write it on the tag later)</em><input name="description" type="text" placeholder="Carter's puffer coat" maxlength="120"></label>
+          <div class="toggle-row">
+            <span>How many tags?<em class="opt">Same size &amp; price</em></span>
+            <div class="stepper">
+              <button type="button" data-step="-1" aria-label="One fewer">−</button>
+              <input name="qty" type="number" inputmode="numeric" min="1" max="100" value="1" aria-label="Number of tags">
+              <button type="button" data-step="1" aria-label="One more">+</button>
+            </div>
+          </div>
           <div class="toggle-row">
             <span>Discount</span>
             <div class="pill-group yn" data-field="discount" role="group" aria-label="Discount">
@@ -126,9 +134,10 @@
         <label class="dropzone" id="dropzone">
           <input type="file" id="sheetFile" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv">
           <strong>📂 Choose .xlsx, .xls or .csv</strong>
-          <span>Columns: Gender, Size, Description, Price, Discount, Donate</span>
+          <span>Columns: Gender, Size, Description, Price, Discount, Donate (optional: Qty)</span>
         </label>
-        <p class="hint small">Need a starting point? <a href="templates/Little_Treasures_Tag_Template.xlsx" download>Excel template</a> · <a href="templates/Little_Treasures_Tag_Template.csv" download>CSV template</a></p>
+        <a class="btn btn-secondary btn-block" href="templates/Little_Treasures_Tag_Template.xlsx" download>⬇ Download Excel template</a>
+        <p class="hint small">Fill it in on your phone or computer, then import it above. Prefer CSV? <a href="templates/Little_Treasures_Tag_Template.csv" download>CSV template</a></p>
       </div>
     </section>
 

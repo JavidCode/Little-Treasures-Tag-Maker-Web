@@ -31,7 +31,7 @@
 
   // "twelve dollars" -> "12 dollars", "size three t" -> "size 3 t", "two fifty" stays as words.
   function normalizeNumberWords(s) {
-    var re = new RegExp("\\b(" + NUM_WORD + "(?:[\\s-]+" + NUM_WORD + ")*)\\b(?=\\s*(?:dollars?|bucks?|cents?|t\\b|months?|mo\\b|years?|yrs?\\b))", "gi");
+    var re = new RegExp("\\b(" + NUM_WORD + "(?:[\\s-]+" + NUM_WORD + ")*)\\b(?=\\s*(?:dollars?|bucks?|cents?|each\\b|apiece\\b|t\\b|months?|mo\\b|years?|yrs?\\b))", "gi");
     s = s.replace(re, function (m) {
       var n = wordsToNumber(m);
       return n == null ? m : String(n);
@@ -114,6 +114,8 @@
     var m;
     // $12, $ 12.50
     if ((m = state.text.match(/\$\s*(\d+(?:\.\d{1,2})?)/))) { cut(state, m); return parseFloat(m[1]); }
+    // "2 each", "2 dollars each", "2.50 apiece"
+    if ((m = state.text.match(/\b(\d+(?:\.\d{1,2})?)\s*(?:dollars?|bucks?)?\s*(?:each|apiece|a\s+piece)\b/i))) { cut(state, m); return parseFloat(m[1]); }
     // 12 dollars (and) 50 (cents) | 12 dollars
     if ((m = state.text.match(/\b(\d+(?:\.\d{1,2})?)\s*(?:dollars?|bucks?|usd)\b(?:\s*(?:and\s*)?(\d{1,2})\s*(?:cents?)?\b)?/i))) {
       cut(state, m);
@@ -146,8 +148,30 @@
     return "";
   }
 
+  /*
+   * How many identical tags to make. Explicit markers always count ("x5", "qty 5",
+   * "5 of these"); a bare leading number only counts when the price is "each"/"apiece",
+   * so "6 rain boots" stays one tag.
+   */
+  function takeQty(state, hasEach) {
+    var patterns = [
+      /\b(?:qty|quantity|count)\s*[:=]?\s*(\d{1,3})\b/i,
+      /(?:^|\s)[x×]\s*(\d{1,3})\b/i,
+      /\b(\d{1,3})\s*[x×](?=\s|,|$)/i,
+      /\b(\d{1,3})\s+(?:of\s+(?:these|them|those|this)|times|pcs|pieces|tags)\b/i
+    ];
+    if (hasEach) patterns.push(/^[\s,]*(\d{1,3})(?=\s+[a-z])/i);
+    for (var i = 0; i < patterns.length; i++) {
+      var m = state.text.match(patterns[i]);
+      if (m) { cut(state, m); return Math.max(1, Math.min(100, parseInt(m[1], 10))); }
+    }
+    return 1;
+  }
+
   function cleanDescription(s) {
     s = s
+      .replace(/\b(?:each|apiece|a\s+piece)\b/gi, " ")
+      .replace(/^[\s,]*(?:at|for|@)\b/i, " ")
       .replace(/\b(description|item|it'?s|it is|this is|a|an)\s*[:=]?\s*(?=,|$)/gi, " ")
       .replace(/^\s*(?:(?:and|item|description|it'?s|this is)\b[\s:,]*)+/i, "")
       .replace(/\s*(?:,\s*)+/g, ", ")
@@ -178,6 +202,16 @@
         // list style "G 6 rain boots" / "B 13 shoes": a bare number right after the gender is the size
         .replace(/^(\s*(?:[BG]|boys?|girls?)[\s,.:-]+)(\d{1,2})(?=\s+[A-Za-z])/i, "$1size $2");
     }
+    // "t shirts" would otherwise read as size "5 T" in "5 t shirts"; protect it as one word.
+    raw = raw.replace(/\bt[\s-]?shirt(s?)\b/gi, "Tshirt$1");
+    var hasEach = /\b(?:each|apiece|a\s+piece)\b/i.test(raw);
+    if (hasEach) {
+      // "five t shirts two each" -> "5 ..." (leading count spoken as a word)
+      raw = raw.replace(new RegExp("^(\\s*(?:(?:boys?|girls?)\\b[\\s,]*)?)(" + NUM_WORD + "(?:[\\s-]+" + NUM_WORD + ")*)\\b", "i"), function (m, pre, words) {
+        var n = wordsToNumber(words);
+        return n == null ? m : pre + n;
+      });
+    }
     var state = { text: " " + normalizeNumberWords(raw) + " " };
 
     var discount = takeFlag(state, "discount(?:ed)?|disc|discounts|half\\s*price");
@@ -190,9 +224,11 @@
     var size = takeSize(state);
     var price = takePrice(state, !!opts.ocr);
     var gender = takeGender(state);
-    var description = cleanDescription(state.text);
+    var qty = takeQty(state, hasEach);
+    var description = cleanDescription(state.text).replace(/\bTshirt(s?)\b/g, "T-shirt$1");
 
     return {
+      qty: qty,
       gender: gender,
       size: size,
       description: description,

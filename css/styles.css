@@ -277,3 +277,11 @@ textarea:focus, input:focus { outline: none; border-color: var(--primary); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* quantity stepper + optional labels */
+em.opt { font-style: normal; font-weight: 500; color: var(--muted); font-size: 12px; display: block; }
+label > em.opt { display: inline; }
+.stepper { display: flex; align-items: center; border: 1.5px solid var(--line); border-radius: 99px; overflow: hidden; background: #fff; }
+.stepper button { border: 0; background: none; width: 44px; height: 42px; font-size: 22px; font-weight: 700; cursor: pointer; color: var(--primary); }
+.stepper input { width: 48px !important; border: 0 !important; text-align: center; padding: 8px 0 !important; font-weight: 700; -moz-appearance: textfield; }
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
