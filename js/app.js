@@ -837,6 +837,26 @@
     var provider = (CFG.emailProvider || "none").toLowerCase();
     var subject = "Tag order " + o.orderId + " — " + o.name + " (" + money(o.quote.total) + ")";
 
+    // Google Drive + Sheet inbox (apps-script/Code.gs). text/plain avoids a CORS preflight.
+    if (provider === "drive" && CFG.drive && CFG.drive.webAppUrl) {
+      var dataUrl = await blobToDataUrl(o.file);
+      var payload = {
+        source: "lt-tag-maker",
+        orderId: o.orderId, name: o.name, consignorId: o.consignorId, phone: o.phone,
+        fulfillment: o.quote.delivery ? "Louisville delivery" : "Porch pickup / meet-up",
+        address: o.quote.delivery ? o.address : "", payment: o.payment, notes: o.notes || "",
+        tags: o.quote.tags, pages: o.quote.pages, cut: o.quote.wantsCut, total: o.quote.total,
+        summary: o.summary, fileName: o.fileName,
+        pdfBase64: String(dataUrl).split(",")[1]
+      };
+      var res = await fetch(CFG.drive.webAppUrl, {
+        method: "POST", body: JSON.stringify(payload), headers: { "Content-Type": "text/plain;charset=utf-8" }
+      });
+      var out = await res.json();
+      if (!out.ok) throw new Error(out.error || "The order inbox didn't accept the order.");
+      return { sent: true, attached: true };
+    }
+
     if (provider === "web3forms" && CFG.web3forms && CFG.web3forms.accessKey) {
       async function post(withFile) {
         var fd = new FormData();

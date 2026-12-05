@@ -32,6 +32,11 @@ Edit **`js/config.js`**, which is the only file you need to change:
 2. `ownerPhone`, `ownerEmail`: used for the "Text us" and "Email us" backup buttons.
 3. `pricing`: defaults are $0.35/page, +$0.15/page for cutting, and $5 delivery that is free at 15+ pages.
 4. `emailProvider`: how orders reach you:
+   - `"drive"` (**recommended**): each order's PDF is saved to a folder in your Google Drive,
+     and a row is added to a Google Sheet that you use as your order list
+     (status dropdown: New → Printing → Ready → Delivered → Paid).
+     You also get an email for each order. To set it up, follow
+     [apps-script/SETUP.md](apps-script/SETUP.md) (about 5 minutes, free).
    - `"none"`: the customer sends you the PDF with the phone's share sheet (text, email, AirDrop…).
    - `"web3forms"`: make a free access key at [web3forms.com](https://web3forms.com).
      The order details arrive by email. **PDF attachments need Web3Forms Pro**.

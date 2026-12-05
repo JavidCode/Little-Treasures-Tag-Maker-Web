@@ -23,10 +23,16 @@ window.LT_CONFIG = {
   },
 
   // How Print & Deliver orders reach you.
-  //   "none"      → no email; the customer shares the PDF to you with the share sheet
+  //   "drive"     → RECOMMENDED. Your own Google Drive folder + Google Sheet order list
+  //                 (set up with apps-script/SETUP.md, then paste the Web app URL below)
+  //   "none"      → no inbox; the customer shares the PDF to you with the share sheet
   //   "web3forms" → https://web3forms.com (free plan sends the order; PDF attachment needs Pro)
   //   "emailjs"   → https://www.emailjs.com (template needs a "Variable Attachment" named pdf_file)
   emailProvider: "none",
+
+  drive: {
+    webAppUrl: ""          // e.g. "https://script.google.com/macros/s/AKfy.../exec"
+  },
 
   web3forms: {
     accessKey: ""
