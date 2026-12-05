@@ -582,14 +582,14 @@
       return it;
     }).filter(function (it) { return it.description || it._priceFound; });
     $("#ocrDrafts").innerHTML = ocrDrafts.map(function (it, i) {
-      return '<li><input type="checkbox" data-i="' + i + '" checked aria-label="Include item ' + (i + 1) + '">' +
+      return '<li><input type="checkbox" data-i="' + i + '"' + (it._priceFound ? " checked" : "") + ' aria-label="Include item ' + (i + 1) + '">' +
         '<div><strong>' + esc(describe(it)) + '</strong>' +
         (it.discount === "Y" ? " · Disc" : "") + (it.donate === "Y" ? " · Donate" : "") +
         (it._priceFound ? "" : ' <span class="warn">· no price</span>') +
         '<span class="src">“' + esc(it.src) + '”</span></div></li>';
     }).join("") || '<li>No items found. Edit the text above (one item per line) and try again.</li>';
     $("#ocrAdd").hidden = !ocrDrafts.length;
-    $("#ocrAdd").textContent = "Add " + plural(ocrDrafts.length, "item") + " to my tags";
+    $("#ocrAdd").textContent = "Add " + plural($all("#ocrDrafts input:checked").length, "item") + " to my tags";
   }
   $("#ocrDrafts").addEventListener("change", function () {
     var n = $all("#ocrDrafts input:checked").length;

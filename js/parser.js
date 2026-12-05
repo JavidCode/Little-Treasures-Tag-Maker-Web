@@ -169,7 +169,16 @@
   function parseItem(text, opts) {
     opts = opts || {};
     var defaults = opts.defaults || {};
-    var state = { text: " " + normalizeNumberWords(String(text || "")) + " " };
+    var raw = String(text || "");
+    if (opts.ocr) {
+      raw = raw
+        .replace(/^\s*([BG])(\d)/, "$1 $2")        // "G6 rain boots" -> "G 6 rain boots"
+        .replace(/\bS(T)\b/g, "5$1")               // OCR reads "5T" as "ST"
+        .replace(/\b[Il](\d)(T|M)\b/g, "1$1$2")    // "l2M" -> "12M"
+        // list style "G 6 rain boots" / "B 13 shoes": a bare number right after the gender is the size
+        .replace(/^(\s*(?:[BG]|boys?|girls?)[\s,.:-]+)(\d{1,2})(?=\s+[A-Za-z])/i, "$1size $2");
+    }
+    var state = { text: " " + normalizeNumberWords(raw) + " " };
 
     var discount = takeFlag(state, "discount(?:ed)?|disc|discounts|half\\s*price");
     if (!discount && /(?:^|\s)ND(?=\s|$|[,.])/.test(state.text)) {

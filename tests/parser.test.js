@@ -28,5 +28,16 @@ assert.deepStrictEqual([ocr.gender, ocr.size, ocr.price], ["Boy", "4T", 4]);
 assert.strictEqual(P.parseItem("G 3T Bluey shirt 3 ND", { ocr: true }).discount, "N");
 assert.deepStrictEqual(P.splitItems("boy size 3T coat 12 dollars next item girl size 5 dress 4 dollars").length, 2);
 assert.deepStrictEqual(P.splitOcrLines("Gender Size Description Price\nB 3T shirt 3\n|\n"), ["B 3T shirt 3"]);
+
+// OCR clean-ups
+{
+  const a = P.parseItem("G6 Pink rain boots $6 ND", { ocr: true });
+  assert.deepStrictEqual([a.gender, a.size, a.description, a.price, a.discount], ["Girl", "6", "Pink rain boots", 6, "N"]);
+  const b = P.parseItem("B ST Paw Patrol pajamas $3", { ocr: true });
+  assert.deepStrictEqual([b.gender, b.size, b.description], ["Boy", "5T", "Paw Patrol pajamas"]);
+  assert.strictEqual(P.parseItem("Tags to make", { ocr: true })._priceFound, false);
+  console.log("ocr clean-up tests passed");
+}
+
 console.log(fail ? fail + " failures" : "all parser tests passed");
 process.exit(fail ? 1 : 0);
