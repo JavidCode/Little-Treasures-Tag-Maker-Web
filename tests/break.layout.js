@@ -20,6 +20,9 @@ const cases = {
   manyLines: [{ description: Array(40).fill("word").join(" "), price: 2 }, "1234"],
   newlineDesc: [{ description: "line one\nline two\ttab", price: 2 }, "1234"],
   emptyAll: [{}, "1234"],
+  quickWriteIn: [{ price: 3, discount: "N", donate: "?", writeIn: true }, "7997"],
+  quickAllSet: [{ price: 12.5, discount: "Y", donate: "Y", gender: "Girl", size: "18-24M", writeIn: true }, "12345678"],
+  quickNoDisc: [{ price: 999.99, discount: "N", donate: "?", gender: "Boy", writeIn: true }, "A-1"],
 };
 (async () => {
   await L.init();
@@ -35,7 +38,8 @@ const cases = {
         let w; try { w = L.stringWidth(s, font, size); } catch (e) { problems.push(`${name}: unencodable text ${JSON.stringify(s)} -> ${e.message}`); return; }
         note(x, x + w, y - 2, y + size, `text ${JSON.stringify(s.slice(0, 25))}`);
       },
-      rect(x, y, w, h) { note(x, x + w, y, y + h, "bar"); }
+      rect(x, y, w, h) { note(x, x + w, y, y + h, "bar"); },
+      line(x1, y1, x2, y2) { note(Math.min(x1, x2), Math.max(x1, x2), Math.min(y1, y2), Math.max(y1, y2), "line"); },
     };
     try { L.drawTag(r, tag, 0, id, false); } catch (e) { problems.push(`${name}: drawTag threw ${e.message}`); }
     try { await L.buildPdf([tag], id, null); } catch (e) { problems.push(`${name}: buildPdf threw ${e.message}`); }

@@ -4,9 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fbf6ec">
-  <meta name="description" content="Make print-ready consignment tags for the Little Treasures Kids Sale in Louisville, KY — right from your phone.">
-  <title>Little Treasures Tag Maker</title>
-  <link rel="icon" href="logo.png">
+  <meta name="description" content="Make print-ready consignment sale tags right from your phone.">
+  <title>TagJot — Consignment Tag Maker</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="TagJot">
   <link rel="stylesheet" href="css/styles.css">
   <script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jsbarcode@3.12.3/dist/JsBarcode.all.min.js"></script>
@@ -19,8 +22,9 @@
 <body>
   <header class="app-header">
     <div class="brand">
-      <img src="logo.png" alt="Little Treasures Kid's Sale" class="brand-logo" id="brandLogo">
-      <span class="brand-sub">Tag Maker</span>
+      <img src="icons/icon.svg" alt="" class="brand-icon" width="30" height="30">
+      <span class="brand-name">Tag<span>Jot</span></span>
+      <span class="beta-badge" title="TagJot is new. Double-check your tags before printing.">Beta</span>
       <button class="icon-btn" id="settingsBtn" type="button" aria-label="Tag settings">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.8 1.7 1l.4 2.5h4l.4-2.5c.6-.2 1.2-.6 1.7-1l2.4 1 2-3.4-2.1-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>
       </button>
@@ -32,9 +36,107 @@
   </header>
 
   <main>
+    <div class="mode-switch" role="radiogroup" aria-label="Tag mode">
+      <button type="button" role="radio" id="modeFull" data-mode="full" aria-checked="true"><strong>Full tags</strong><span>Voice · Photo · Excel</span></button>
+      <button type="button" role="radio" id="modeQuick" data-mode="quick" aria-checked="false"><strong>Quick price tags</strong><span>Fill in the blanks by hand</span></button>
+    </div>
+
+    <!-- QUICK PRICE TAGS -->
+    <div id="quickMode" hidden>
+      <section class="card quick-card" aria-label="Add price tags">
+        <p class="hint quick-intro">Make tags with just your <strong>price</strong> and <strong>barcode</strong>. Write the size and description on each tag with a pen and circle Boy or Girl.</p>
+
+        <button class="mic-btn" id="qMicBtn" type="button" aria-pressed="false">
+          <span class="mic-ring" aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9Z"/></svg>
+          <span class="mic-label" id="qMicLabel">Tap and say your tags</span>
+        </button>
+        <p class="exp-note"><span class="exp-badge">Experimental</span> Voice-to-text can mishear things. Check the batches below before printing.</p>
+        <p class="hint example">Try: <q>10 at 3 dollars, 5 at 8 dollars with discount, 4 girls at 5 dollars donate</q></p>
+        <div class="transcript" id="qTranscript" aria-live="polite" hidden></div>
+        <details class="type-instead" id="qTypeInstead">
+          <summary>Or type it</summary>
+          <textarea id="qText" rows="2" placeholder="10 at $3, 6 at $5 discount"></textarea>
+          <button class="btn btn-secondary" id="qTextAdd" type="button">Add tags</button>
+        </details>
+
+        <div class="divider"><span>or build a batch</span></div>
+
+        <form id="quickForm" class="manual-form" autocomplete="off">
+          <span class="field-label q-label">Price</span>
+          <div class="price-chips" id="priceChips">
+            <button type="button" class="pill" data-price="1">$1</button>
+            <button type="button" class="pill" data-price="2">$2</button>
+            <button type="button" class="pill" data-price="3">$3</button>
+            <button type="button" class="pill" data-price="5">$5</button>
+            <button type="button" class="pill" data-price="8">$8</button>
+            <button type="button" class="pill" data-price="10">$10</button>
+            <span class="money"><input name="price" type="text" inputmode="decimal" placeholder="Other" aria-label="Price"></span>
+          </div>
+          <div class="toggle-row">
+            <span>How many tags?</span>
+            <div class="stepper">
+              <button type="button" data-step="-1" aria-label="One fewer">−</button>
+              <input name="qty" type="number" inputmode="numeric" min="1" max="100" value="10" aria-label="Number of tags">
+              <button type="button" data-step="1" aria-label="One more">+</button>
+            </div>
+          </div>
+          <div class="toggle-row">
+            <span>Discount<em class="opt">Printed in the barcode, so pick one</em></span>
+            <div class="pill-group yn" data-q="discount" role="group" aria-label="Discount">
+              <button type="button" class="pill" data-value="Y">Yes</button>
+              <button type="button" class="pill" data-value="N">No</button>
+            </div>
+          </div>
+          <div class="toggle-row">
+            <span>Donate if unsold</span>
+            <div class="pill-group yn three" data-q="donate" role="group" aria-label="Donate">
+              <button type="button" class="pill" data-value="Y">Yes</button>
+              <button type="button" class="pill" data-value="N">No</button>
+              <button type="button" class="pill" data-value="?" title="Prints “Donate Y N” so you can circle it later">Circle later</button>
+            </div>
+          </div>
+          <details class="q-more" id="qMore">
+            <summary>Optional: same gender or size for the whole batch</summary>
+            <div class="toggle-row">
+              <span>Gender</span>
+              <div class="pill-group" data-q="gender" role="group" aria-label="Gender">
+                <button type="button" class="pill" data-value="Boy">Boy</button>
+                <button type="button" class="pill" data-value="Girl">Girl</button>
+                <button type="button" class="pill" data-value="">Circle later</button>
+              </div>
+            </div>
+            <label>Size <em class="opt">(leave blank to write it in)</em><input name="size" type="text" placeholder="e.g. 4T" list="sizeList" maxlength="12"></label>
+          </details>
+          <button class="btn btn-primary" type="submit" id="qAddBtn">＋ Add 10 tags</button>
+        </form>
+      </section>
+
+      <section class="queue" aria-labelledby="qQueueTitle">
+        <div class="queue-head">
+          <h2 id="qQueueTitle">Your price tags <span class="count" id="qCount">0</span></h2>
+          <div class="queue-actions">
+            <button class="link-btn" id="qPreviewBtn" type="button">Preview PDF</button>
+            <button class="link-btn danger" id="qClearBtn" type="button">Clear all</button>
+          </div>
+        </div>
+        <div class="page-meter" id="pageMeter" hidden>
+          <div class="page-dots" id="pageDots" aria-hidden="true"></div>
+          <div class="page-meter-text"><span id="pageMeterText"></span>
+            <button type="button" class="btn btn-secondary btn-small" id="fillPageBtn" hidden></button></div>
+        </div>
+        <div class="empty" id="qEmpty">
+          <p><strong>No price tags yet.</strong></p>
+          <p>Say or build a batch like <q>10 tags at $3</q>. Each page holds 9 tags.</p>
+        </div>
+        <ol class="tag-list" id="batchList"></ol>
+      </section>
+    </div>
+
+    <div id="fullMode">
     <section class="card input-card" aria-label="Add items">
       <div class="tabs" role="tablist">
-        <button role="tab" id="tab-speak" aria-controls="panel-speak" aria-selected="true">🎙️ Speak</button>
+        <button role="tab" id="tab-speak" aria-controls="panel-speak" aria-selected="true">🎙️ Speak <sup class="tab-exp">β</sup></button>
         <button role="tab" id="tab-snap" aria-controls="panel-snap" aria-selected="false">📷 Snap list</button>
         <button role="tab" id="tab-excel" aria-controls="panel-excel" aria-selected="false">📊 Excel / Type</button>
       </div>
@@ -46,6 +148,7 @@
           <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9Z"/></svg>
           <span class="mic-label" id="micLabel">Tap to speak an item</span>
         </button>
+        <p class="exp-note"><span class="exp-badge">Experimental</span> Voice-to-text can mishear things. Check each tag in the list below before printing.</p>
         <p class="hint example">Try: <q>Boy, size 3T, Carter's coat, 12 dollars, yes discount, yes donate</q></p>
         <p class="hint">Say <strong>“next item”</strong> to add several in one go.<br>Several of the same? <q>5 T-shirts, 2 dollars each</q> makes 5 tags.</p>
         <div class="transcript" id="transcript" aria-live="polite" hidden></div>
@@ -136,8 +239,8 @@
           <strong>📂 Choose .xlsx, .xls or .csv</strong>
           <span>Columns: Gender, Size, Description, Price, Discount, Donate (optional: Qty)</span>
         </label>
-        <a class="btn btn-secondary btn-block" href="templates/Little_Treasures_Tag_Template.xlsx" download>⬇ Download Excel template</a>
-        <p class="hint small">Fill it in on your phone or computer, then import it above. Prefer CSV? <a href="templates/Little_Treasures_Tag_Template.csv" download>CSV template</a></p>
+        <a class="btn btn-secondary btn-block" href="templates/Little_Treasures_Tag_Template.xlsx" download="Tag_Template.xlsx">⬇ Download Excel template</a>
+        <p class="hint small">Fill it in on your phone or computer, then import it above. Prefer CSV? <a href="templates/Little_Treasures_Tag_Template.csv" download="Tag_Template.csv">CSV template</a></p>
       </div>
     </section>
 
@@ -155,6 +258,17 @@
       </div>
       <ol class="tag-list" id="tagList"></ol>
     </section>
+    </div>
+
+    <footer class="site-footer">
+      <nav class="footer-links" aria-label="Helpful links">
+        <a id="saleLink" href="https://littletsale.com/location/louisville/" target="_blank" rel="noopener">Sale info &amp; consignor registration ↗</a>
+        <a href="templates/Little_Treasures_Tag_Template.xlsx" download="Tag_Template.xlsx">Excel template</a>
+        <a id="contactLink" href="#" hidden>Contact</a>
+      </nav>
+      <p class="disclaimer"><strong>TagJot is an independent tool.</strong> It is not affiliated with, endorsed by or sponsored by Little Treasures Kid's Sale. Always follow the sale's official tagging rules, and check your tags before you drop off.</p>
+      <p class="fine">Beta · Your items stay on this phone; nothing is uploaded unless you order printing.</p>
+    </footer>
   </main>
 
   <!-- Sticky fulfillment bar -->

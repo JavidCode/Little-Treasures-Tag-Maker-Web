@@ -65,5 +65,24 @@ assert.deepStrictEqual(P.splitOcrLines("Gender Size Description Price\nB 3T shir
   console.log("edge-case tests passed");
 }
 
+// ---- quick price-tag batches
+{
+  const D = { defaults: { discount: "N", donate: "N" } };
+  const sb = (t) => P.splitBatches(t, D).map(b => [b.qty, b.price, b.discount, b.donate, b.gender, b.size].join("/"));
+  const cases = [
+    ["10 at 3 dollars, 5 at 5 dollars with discount, 3 at 10 dollars donate", ["10/3/N/N//", "5/5/Y/N//", "3/10/N/Y//"]],
+    ["ten tags at three dollars and five at five dollars", ["10/3/N/N//", "5/5/N/N//"]],
+    ["20 at $1 discount, 10 at 2 dollars and 50 cents", ["20/1/Y/N//", "10/2.5/N/N//"]],
+    ["4 girls at 5 dollars donate", ["4/5/N/Y/Girl/"]],
+    ["3 size 4T at 2 dollars donate circle later", ["3/2/N/?//4T"]],
+    ["6 tags $4", ["6/4/N/N//"]],
+  ];
+  for (const [t, want] of cases) {
+    const got = sb(t);
+    if (JSON.stringify(got) !== JSON.stringify(want)) { fail++; console.log("FAIL batches", JSON.stringify(t), "\n  got ", got, "\n  want", want); }
+  }
+  console.log("batch tests passed");
+}
+
 console.log(fail ? fail + " failures" : "all parser tests passed");
 process.exit(fail ? 1 : 0);

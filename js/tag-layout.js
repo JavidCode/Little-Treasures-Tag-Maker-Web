@@ -185,8 +185,9 @@
    *   image(x, y, w, h)                 bottom-left anchored, stretched
    *   placeholderLogo(x, y, w, h)
    *   circle(cx, cy, radius, filled)
-   *   text(str, x, y, font, size)       left-aligned at baseline
+   *   text(str, x, y, font, size, gray) left-aligned at baseline (gray 0 = black)
    *   rect(x, y, w, h)                  filled black
+   *   line(x1, y1, x2, y2, gray, width) thin rule (write-in lines)
    */
   function drawTag(r, tag, position, consignorId, hasLogo) {
     var x = (position % 3) * TAG_W;
@@ -206,9 +207,11 @@
     r.text("Boy", boyX + 10, circleY - 5, "Helvetica-Bold", 11);
     r.text("Girl", girlX + 10, circleY - 5, "Helvetica-Bold", 11);
 
-    // Donate=D
+    // Donate=D  (or "Donate  Y  N" to circle by hand when left undecided)
     if (yn(tag.donate, "N") === "Y") {
       r.text("Donate=D", x + MARGIN, y - MARGIN - 70, "Helvetica", 10);
+    } else if (tag.donate === "?") {
+      r.text("Donate   Y   N", x + MARGIN, y - MARGIN - 70, "Helvetica", 9, 0.3);
     }
 
     // size / consignor (Helvetica 12, centered)
@@ -220,12 +223,21 @@
       while (sizePt > 8 && stringWidth(sizeText, "Helvetica", sizePt) > maxW) sizePt -= 0.5;
       while (sizeText.length > 6 && stringWidth(sizeText, "Helvetica", sizePt) > maxW) sizeText = sizeText.slice(0, -2) + "…";
       centeredText(r, sizeText, centerX, y - MARGIN - 90, "Helvetica", sizePt);
+    } else if (tag.writeIn) {
+      // Quick tags: a light "size ____" line to write on.
+      r.text("size", centerX - 58, y - MARGIN - 90, "Helvetica", 11, 0.4);
+      r.line(centerX - 32, y - MARGIN - 91, centerX + 58, y - MARGIN - 91, 0.6, 0.6);
     }
     var consignorY = y - MARGIN - 110;
     centeredText(r, "consignor # " + sanitize(String(consignorId).trim()), centerX, consignorY, "Helvetica", 12);
 
     // Description (Helvetica 9, centered, vertically offset by half its height)
     var lines = descriptionLines(tag);
+    if (!lines.filter(Boolean).length) {
+      // Blank description: two light lines for hand-writing (they stay clear of the barcode at y - 178).
+      r.line(x + 22, y - 146, x + TAG_W - 22, y - 146, 0.6, 0.6);
+      r.line(x + 22, y - 165, x + TAG_W - 22, y - 165, 0.6, 0.6);
+    }
     var lineHeight = 10;
     var yText = consignorY - 2 * lineHeight;
     yText -= (lines.length * lineHeight) / 2;
@@ -323,12 +335,15 @@
       circle: function (cx, cy, radius, filled) {
         page.drawEllipse({ x: cx, y: cy, xScale: radius, yScale: radius, borderColor: black, borderWidth: 1, color: filled ? black : undefined });
       },
-      text: function (str, x, y, font, size) {
+      text: function (str, x, y, font, size, gray) {
         if (!str) return;
-        page.drawText(str, { x: x, y: y, size: size, font: fonts[font], color: black });
+        page.drawText(str, { x: x, y: y, size: size, font: fonts[font], color: gray ? global.PDFLib.grayscale(gray) : black });
       },
       rect: function (x, y, w, h) {
         page.drawRectangle({ x: x, y: y, width: w, height: h, color: black, borderWidth: 0 });
+      },
+      line: function (x1, y1, x2, y2, gray, width) {
+        page.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: width || 0.6, color: global.PDFLib.grayscale(gray || 0) });
       }
     };
   }
@@ -383,9 +398,10 @@
         if (filled) { ctx.fillStyle = "#000"; ctx.fill(); }
         ctx.stroke();
       },
-      text: function (str, x, y, font, size) {
+      text: function (str, x, y, font, size, gray) {
         if (!str) return;
-        ctx.fillStyle = "#000";
+        var g = Math.round((gray || 0) * 255);
+        ctx.fillStyle = "rgb(" + g + "," + g + "," + g + ")";
         ctx.textAlign = "left";
         ctx.textBaseline = "alphabetic";
         ctx.font = (font === "Helvetica-Bold" ? "bold " : "") + size + "px Helvetica, Arial, sans-serif";
@@ -394,6 +410,15 @@
       rect: function (x, y, w, h) {
         ctx.fillStyle = "#000";
         ctx.fillRect(x, cy(y + h), w, h);
+      },
+      line: function (x1, y1, x2, y2, gray, width) {
+        var g = Math.round((gray || 0) * 255);
+        ctx.save();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = "rgb(" + g + "," + g + "," + g + ")";
+        ctx.lineWidth = width || 0.6;
+        ctx.beginPath(); ctx.moveTo(x1, cy(y1)); ctx.lineTo(x2, cy(y2)); ctx.stroke();
+        ctx.restore();
       }
     };
     drawTag(r, tag, 0, consignorId, hasLogo);

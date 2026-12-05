@@ -1,8 +1,12 @@
-# Little Treasures Tag Maker (Web)
+# TagJot: consignment tag maker (beta)
 
 A phone-friendly web app that makes print-ready consignment tags for the
 **Little Treasures Kids Sale** (Louisville, KY). Everything runs in the browser.
 There is no server, no build step and no account.
+
+TagJot is an independent tool. It is not affiliated with, endorsed by or sponsored by
+Little Treasures Kid's Sale. The app page carries TagJot's own name and icon
+(`icons/`); only the printed tags carry the sale's logo.
 
 It is the web version of `Little_Treasures_Tag_Generator_Working_Version.py`
 (in the *Little Treasures Tag Generate (Excel_To_PDF)* repo). It uses the same
@@ -15,6 +19,23 @@ It is the web version of `Little_Treasures_Tag_Generator_Working_Version.py`
 | 🎙️ **Speak** | Tap the mic and say *"Boy, size 3T, Carter's coat, 12 dollars, yes discount, yes donate"*. Say "next item" to add several at once. |
 | 📷 **Snap list** | Take a photo of a written list. It is read on the phone with Tesseract.js, and the user reviews the items before adding them. |
 | 📊 **Excel / Type** | Use the quick-add form, or import `.xlsx` / `.xls` / `.csv`. Your inventory workbooks import as-is. |
+
+Voice input is marked **experimental** in the app.
+
+### Quick price tags (fill-in-the-blank)
+
+For sellers who don't want to type every item, the **Quick price tags** mode makes tags that carry only the
+price and barcode. The seller writes the size and description by hand and circles Boy or Girl.
+
+- Add batches like *10 tags at $3* with the price chips and quantity stepper, or say or type
+  *"10 at 3 dollars, 5 at 8 dollars with discount, 4 girls at 5 dollars donate"*.
+- **Discount** must be Yes or No, because it is encoded in the barcode (`ND`).
+  **Donate** can be Yes, No or *Circle later*, which prints "Donate Y N" in gray.
+- Gender and size are optional for each batch. When they are left blank, the tag prints empty circles and a light
+  "size ____" line. Every tag with no description gets two light write-in lines.
+- Identical batches merge. A page meter shows how full the last page is, and **Fill the page** tops it up
+  with the last batch's price.
+- Batches are saved separately (`lt.v1.batches`), so switching modes never touches the full-tag list.
 
 Every tag shows up in an editable list with a live preview. The list and the
 Consignor ID are saved on the phone (`localStorage`) automatically.
@@ -31,7 +52,8 @@ Edit **`js/config.js`**, which is the only file you need to change:
 1. `venmoHandle`, `cashAppHandle`: shown with the total after checkout.
 2. `ownerPhone`, `ownerEmail`: used for the "Text us" and "Email us" backup buttons.
 3. `pricing`: defaults are $0.35/page, +$0.15/page for cutting, and $5 delivery that is free at 15+ pages.
-4. `emailProvider`: how orders reach you:
+4. `links.salePage`: the "Sale info & consignor registration" link in the footer (`""` hides it).
+5. `emailProvider`: how orders reach you:
    - `"drive"` (**recommended**): each order's PDF is saved to a folder in your Google Drive,
      and a row is added to a Google Sheet that you use as your order list
      (status dropdown: New → Printing → Ready → Delivered → Paid).
@@ -70,6 +92,7 @@ js/tag-layout.js         port of draw_tag(); renders both the PDF (pdf-lib) and 
 js/parser.js             voice / OCR text → item fields
 js/app.js                UI, storage, import, checkout
 logo.png                 default tag logo (sellers can upload their own in ⚙️ settings)
+icons/                   TagJot app icon (SVG + PNG); manifest.webmanifest for "Add to Home Screen"
 js/logo-data.js          logo.png embedded as base64 so the PDF logo works even from file://
                          (after replacing logo.png, run: python tools/embed_logo.py)
 templates/               Excel + CSV import templates

@@ -1,5 +1,5 @@
 /*
- * Little Treasures Tag Maker — owner settings.
+ * TagJot — owner settings.
  * This is the ONLY file you need to edit before publishing.
  * Everything here is visible to anyone who opens the site, so never put a
  * password or private API secret in it. (Web3Forms access keys and EmailJS
@@ -7,7 +7,7 @@
  */
 window.LT_CONFIG = {
   // Shown on the confirmation screen and in share messages.
-  ownerName: "Little Treasures Print & Deliver",
+  ownerName: "Print & Deliver",
   ownerEmail: "",          // e.g. "you@example.com" — used for the "Email it to me" backup button
   ownerPhone: "",          // e.g. "5025551234" — used for the "Text it to me" backup button
 
@@ -28,6 +28,9 @@ window.LT_CONFIG = {
   //   "none"      → no inbox; the customer shares the PDF to you with the share sheet
   //   "web3forms" → https://web3forms.com (free plan sends the order; PDF attachment needs Pro)
   //   "emailjs"   → https://www.emailjs.com (template needs a "Variable Attachment" named pdf_file)
+  // Footer link to the sale's own page (consignor registration, dates, rules).
+  links: { salePage: "https://littletsale.com/location/louisville/" },
+
   emailProvider: "none",
 
   drive: {

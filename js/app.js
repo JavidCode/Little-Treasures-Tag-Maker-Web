@@ -1,4 +1,4 @@
-/* Little Treasures Tag Maker — app logic (no build step, no server). */
+/* TagJot (consignment tag maker) — app logic (no build step, no server). */
 (function () {
   "use strict";
 
@@ -11,7 +11,7 @@
   };
   var KEY = {
     id: "lt.v1.consignorId", tags: "lt.v1.tags", settings: "lt.v1.settings",
-    logo: "lt.v1.logo", customer: "lt.v1.customer"
+    logo: "lt.v1.logo", customer: "lt.v1.customer", batches: "lt.v1.batches"
   };
   // Embedded data: URL (js/logo-data.js) so the logo works over https AND from file://
   var DEFAULT_LOGO = window.LT_DEFAULT_LOGO || "logo.png";
@@ -20,7 +20,8 @@
   var state = {
     consignorId: load(KEY.id, ""),
     tags: load(KEY.tags, []),
-    settings: Object.assign({ discount: "N", donate: "N", handsFree: false, tab: "speak" }, load(KEY.settings, {})),
+    batches: load(KEY.batches, []),   // quick price-tag batches
+    settings: Object.assign({ discount: "N", donate: "N", handsFree: false, tab: "speak", mode: "full" }, load(KEY.settings, {})),
     customLogo: load(KEY.logo, null), // {dataUrl, mime}
     customer: load(KEY.customer, {})
   };
@@ -82,7 +83,8 @@
       description: String(t.description || "").trim(),
       price: parsePrice(t.price),
       discount: yn(t.discount, "N"),
-      donate: yn(t.donate, "N")
+      donate: t.donate === "?" ? "?" : yn(t.donate, "N"),
+      writeIn: !!t.writeIn
     };
   }
   function describe(t) {
@@ -265,7 +267,7 @@
   }
 
   function updateSummary() {
-    var n = state.tags.length;
+    var n = activeCount();
     $("#sumTags").textContent = plural(n, "tag");
     $("#sumPages").textContent = plural(pages(n), "page");
     $("#downloadBtn").disabled = $("#deliverBtn").disabled = n === 0;
@@ -461,21 +463,36 @@
     handsFree.closest(".switch-row").hidden = true;
   }
 
-  function setMicUi(on, label) {
-    listening = on;
-    micBtn.classList.toggle("listening", on);
-    micBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    $("#micLabel").textContent = label || (on ? "Listening… tap to stop" : "Tap to speak an item");
+  // Two mics share one recognizer: full mode (items) and quick mode (price batches).
+  var VOICE = {
+    full: { btn: micBtn, label: "#micLabel", box: "#transcript", idle: "Tap to speak an item",
+            onText: function (t) { handleSpoken(t); }, again: function () { return handsFree.checked; } },
+    quick: { btn: $("#qMicBtn"), label: "#qMicLabel", box: "#qTranscript", idle: "Tap and say your tags",
+             onText: function (t) { handleQuickSpoken(t); }, again: function () { return false; } }
+  };
+  var cur = VOICE.full;
+  if (!SR) {
+    VOICE.quick.btn.disabled = true;
+    $("#qMicLabel").textContent = "Voice not supported here";
+    $("#qTypeInstead").open = true;
   }
 
-  function showTranscript(finalPart, interim) {
-    var box = $("#transcript");
+  function setMicUi(on, label) {
+    listening = on;
+    cur.btn.classList.toggle("listening", on);
+    cur.btn.setAttribute("aria-pressed", on ? "true" : "false");
+    $(cur.label).textContent = label || (on ? "Listening… tap to stop" : cur.idle);
+  }
+
+  function showTranscript(finalPart, interim, v) {
+    var box = $((v || cur).box);
     box.hidden = false;
     box.innerHTML = esc(finalPart) + (interim ? ' <span class="interim">' + esc(interim) + "</span>" : "");
   }
 
-  function startListening() {
+  function startListening(v) {
     if (!SR || listening) return;
+    if (v) cur = v;
     stopRequested = false; fatal = false; finalText = "";
     rec = new SR();
     rec.lang = "en-US";
@@ -496,7 +513,7 @@
         fatal = true;
         toast("Microphone is blocked. Allow mic access for this site in your browser settings.", { error: true, ms: 6000 });
       } else if (e.error === "no-speech") {
-        $("#micLabel").textContent = "Didn't hear anything — tap to try again";
+        $(cur.label).textContent = "Didn't hear anything — tap to try again";
       } else if (e.error === "network") {
         fatal = true;
         toast("Voice needs an internet connection in this browser.", { error: true });
@@ -508,8 +525,8 @@
       setMicUi(false);
       var text = finalText.trim();
       finalText = "";
-      if (text) handleSpoken(text);
-      if (handsFree.checked && !stopRequested && !fatal) setTimeout(startListening, 350);
+      if (text) cur.onText(text);
+      if (cur.again() && !stopRequested && !fatal) setTimeout(function () { startListening(cur); }, 350);
     };
     try {
       rec.start();
@@ -521,19 +538,20 @@
   }
   function stopListening() { stopRequested = true; if (rec) rec.stop(); }
 
-  micBtn.addEventListener("click", function () { listening ? stopListening() : startListening(); });
+  micBtn.addEventListener("click", function () { listening ? stopListening() : startListening(VOICE.full); });
+  VOICE.quick.btn.addEventListener("click", function () { listening ? stopListening() : startListening(VOICE.quick); });
 
   function handleSpoken(text) {
     var items = LTParser.splitItems(text)
       .map(function (t) { return LTParser.parseItem(t, { defaults: defaults() }); })
       .filter(function (it) { return it.description || it._priceFound; });
     if (!items.length) {
-      showTranscript(text, "");
+      showTranscript(text, "", VOICE.full);
       toast("Didn't catch an item there — try again.", { error: true });
       return;
     }
     var missing = items.filter(function (it) { return !it._priceFound; }).length;
-    showTranscript("✓ " + items.map(describe).join("  |  "), missing ? "(no price heard — set it below)" : "");
+    showTranscript("✓ " + items.map(describe).join("  |  "), missing ? "(no price heard — set it below)" : "", VOICE.full);
     addTags(items, "voice");
   }
 
@@ -744,6 +762,246 @@
   ["dragleave", "drop"].forEach(function (ev) { dz.addEventListener(ev, function () { dz.classList.remove("drag"); }); });
   dz.addEventListener("drop", function (e) { e.preventDefault(); importSheet(e.dataTransfer.files[0]); });
 
+  // ---------------------------------------------------------------- quick price tags
+  // A batch = N identical tags with a price and barcode; size/description are written by hand.
+  var MAX_BATCH = 500;
+  var batchList = $("#batchList");
+  var openBatchPreviews = {};
+  var saveBatchesSoon = debounce(function () { save(KEY.batches, state.batches); }, 250);
+
+  function clampQty(n) { n = parseInt(n, 10); return isFinite(n) ? Math.max(1, Math.min(MAX_BATCH, n)) : 1; }
+  function cleanBatch(b) {
+    return {
+      id: b.id || uid(),
+      qty: clampQty(b.qty),
+      price: parsePrice(b.price),
+      discount: yn(b.discount, "N"),
+      donate: b.donate === "?" ? "?" : yn(b.donate, "N"),
+      gender: normGender(b.gender),
+      size: normSize(b.size).slice(0, 12)
+    };
+  }
+  function batchKey(b) { return [b.price, b.discount, b.donate, b.gender, b.size.toUpperCase()].join("|"); }
+  function batchTag(b) {
+    return { id: b.id, gender: b.gender, size: b.size, description: "", price: b.price, discount: b.discount, donate: b.donate, writeIn: true };
+  }
+  function batchTotal() { return state.batches.reduce(function (a, b) { return a + b.qty; }, 0); }
+  function expandBatches() {
+    var out = [];
+    state.batches.forEach(function (b) { for (var k = 0; k < b.qty; k++) out.push(batchTag(b)); });
+    return out;
+  }
+  function activeTags() { return state.settings.mode === "quick" ? expandBatches() : state.tags; }
+  function activeCount() { return state.settings.mode === "quick" ? batchTotal() : state.tags.length; }
+
+  function describeBatch(b) {
+    return b.qty + " × " + money(b.price) + (b.discount === "Y" ? " discount" : "") +
+      (b.donate === "Y" ? " donate" : b.donate === "?" ? " (circle donate)" : "") +
+      (b.gender ? " " + b.gender.toLowerCase() : "") + (b.size ? " size " + b.size : "");
+  }
+
+  function addBatches(items, sourceLabel) {
+    items = items.map(cleanBatch).filter(function (b) { return b.price > 0; });
+    if (!items.length) return false;
+    var total = items.reduce(function (a, b) { return a + b.qty; }, 0);
+    if (total >= 150 && !confirm("Make " + total + " tags? That's " + plural(pages(total), "page") + ".")) return false;
+    var before = JSON.stringify(state.batches);
+    items.forEach(function (b) {
+      var same = state.batches.filter(function (x) { return batchKey(x) === batchKey(b); })[0];
+      if (same) { same.qty = clampQty(same.qty + b.qty); same._fresh = true; }
+      else { b._fresh = true; state.batches.push(b); }
+    });
+    saveBatchesSoon();
+    renderBatches();
+    toast("Added " + (items.length === 1 ? describeBatch(items[0]).replace(/^(\d+) ×/, "$1 tags ×") : plural(total, "tag") + (sourceLabel ? " from " + sourceLabel : "")), {
+      action: "Undo",
+      onAction: function () { state.batches = JSON.parse(before); saveBatchesSoon(); renderBatches(); }
+    });
+    return true;
+  }
+
+  function flag(on, text) { return '<span class="flag' + (on ? " yes" : "") + '">' + esc(text) + "</span>"; }
+  function batchHtml(b) {
+    return '' +
+      '<li class="batch-card' + (b._fresh ? " fresh" : "") + '" data-id="' + b.id + '">' +
+        '<div class="batch-row">' +
+          '<span class="batch-price">' + money(b.price) + '</span>' +
+          '<span class="batch-flags">' +
+            flag(b.discount === "Y", b.discount === "Y" ? "Discount" : "No discount") +
+            flag(b.donate === "Y", b.donate === "Y" ? "Donate" : b.donate === "?" ? "Donate: circle later" : "Don't donate") +
+            flag(!!b.gender, b.gender || "Boy/Girl: circle") +
+            flag(!!b.size, b.size ? "Size " + b.size : "Size: write in") +
+          '</span>' +
+          '<div class="stepper">' +
+            '<button type="button" data-bstep="-1" aria-label="One fewer">−</button>' +
+            '<input type="number" inputmode="numeric" min="1" max="' + MAX_BATCH + '" value="' + b.qty + '" data-bqty aria-label="Number of tags">' +
+            '<button type="button" data-bstep="1" aria-label="One more">+</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="tag-preview"' + (openBatchPreviews[b.id] ? "" : " hidden") + '><canvas></canvas></div>' +
+        '<div class="batch-foot">' +
+          '<button type="button" class="link-btn" data-act="preview">' + (openBatchPreviews[b.id] ? "Hide preview" : "Preview") + '</button>' +
+          '<button type="button" class="link-btn danger" data-act="del">Delete</button>' +
+        '</div>' +
+      '</li>';
+  }
+  function findBatch(id) { for (var i = 0; i < state.batches.length; i++) if (state.batches[i].id === id) return state.batches[i]; return null; }
+  function renderBatchPreview(card, b) {
+    if (!window.LTLayout || !b) return;
+    try { LTLayout.renderPreview(card.querySelector("canvas"), batchTag(b), state.consignorId || "0000", logoReady() ? logoImg : null); } catch (e) { /* not ready */ }
+  }
+
+  function renderBatches() {
+    batchList.innerHTML = state.batches.map(batchHtml).join("");
+    state.batches.forEach(function (b) { delete b._fresh; });
+    $all(".batch-card", batchList).forEach(function (card) { if (openBatchPreviews[card.dataset.id]) renderBatchPreview(card, findBatch(card.dataset.id)); });
+    paintMeter();
+    updateSummary();
+  }
+
+  function paintMeter() {
+    var n = batchTotal();
+    $("#qCount").textContent = n;
+    $("#qEmpty").hidden = n > 0;
+    $("#pageMeter").hidden = n === 0;
+    $("#qClearBtn").hidden = $("#qPreviewBtn").hidden = n === 0;
+    if (!n) return;
+    var onLast = n % 9 || 9, rem = 9 - onLast;
+    var dots = "";
+    for (var i = 0; i < 9; i++) dots += '<i class="' + (i < onLast ? "on" : "") + '"></i>';
+    $("#pageDots").innerHTML = dots;
+    $("#pageMeterText").textContent = plural(n, "tag") + " · " + plural(pages(n), "page") +
+      (rem ? " · " + rem + " empty spot" + (rem === 1 ? "" : "s") + " on the last page" : " · every page is full");
+    var last = state.batches[state.batches.length - 1];
+    var fill = $("#fillPageBtn");
+    fill.hidden = !rem || !last;
+    if (rem && last) fill.textContent = "＋ Fill the page: " + rem + " more " + money(last.price) + " tag" + (rem === 1 ? "" : "s");
+  }
+  function updateQuickCountsOnly() { paintMeter(); updateSummary(); }
+
+  $("#fillPageBtn").addEventListener("click", function () {
+    var last = state.batches[state.batches.length - 1];
+    var rem = (9 - (batchTotal() % 9)) % 9;
+    if (!last || !rem) return;
+    last.qty = clampQty(last.qty + rem);
+    last._fresh = true;
+    saveBatchesSoon(); renderBatches();
+    toast("Added " + rem + " more " + money(last.price) + " tags. The page is full.", {
+      action: "Undo", onAction: function () { last.qty = clampQty(last.qty - rem); saveBatchesSoon(); renderBatches(); }
+    });
+  });
+
+  batchList.addEventListener("click", function (e) {
+    var card = e.target.closest(".batch-card"); if (!card) return;
+    var b = findBatch(card.dataset.id); if (!b) return;
+    var step = e.target.closest("[data-bstep]");
+    if (step) {
+      b.qty = clampQty(b.qty + parseInt(step.dataset.bstep, 10));
+      card.querySelector("[data-bqty]").value = b.qty;
+      saveBatchesSoon(); updateQuickCountsOnly();
+      return;
+    }
+    var act = e.target.closest("[data-act]"); if (!act) return;
+    if (act.dataset.act === "preview") {
+      openBatchPreviews[b.id] = !openBatchPreviews[b.id];
+      card.querySelector(".tag-preview").hidden = !openBatchPreviews[b.id];
+      act.textContent = openBatchPreviews[b.id] ? "Hide preview" : "Preview";
+      if (openBatchPreviews[b.id]) renderBatchPreview(card, b);
+    } else if (act.dataset.act === "del") {
+      var idx = state.batches.indexOf(b);
+      state.batches.splice(idx, 1);
+      saveBatchesSoon(); renderBatches();
+      toast("Removed " + describeBatch(b), { action: "Undo", onAction: function () { state.batches.splice(idx, 0, b); saveBatchesSoon(); renderBatches(); } });
+    }
+  });
+  batchList.addEventListener("input", function (e) {
+    if (!e.target.matches("[data-bqty]")) return;
+    var b = findBatch(e.target.closest(".batch-card").dataset.id);
+    if (!b || e.target.value === "") return;
+    b.qty = clampQty(e.target.value);
+    saveBatchesSoon(); updateQuickCountsOnly();
+  });
+  batchList.addEventListener("change", function (e) {
+    if (e.target.matches("[data-bqty]")) { var b = findBatch(e.target.closest(".batch-card").dataset.id); if (b) e.target.value = b.qty; }
+  });
+
+  $("#qClearBtn").addEventListener("click", function () {
+    var n = batchTotal();
+    if (!n || !confirm("Remove all " + n + " price tags?")) return;
+    var backup = state.batches;
+    state.batches = [];
+    saveBatchesSoon(); renderBatches();
+    toast("Cleared all price tags", { action: "Undo", onAction: function () { state.batches = backup; saveBatchesSoon(); renderBatches(); } });
+  });
+  $("#qPreviewBtn").addEventListener("click", function () { $("#previewSheetBtn").click(); });
+
+  // Batch builder form
+  var qForm = $("#quickForm");
+  var qf = { price: 0, discount: state.settings.discount || "N", donate: state.settings.donate || "N", gender: "" };
+  function paintQuickForm() {
+    $all("#priceChips .pill").forEach(function (p) { p.classList.toggle("on", qf.price > 0 && parseFloat(p.dataset.price) === qf.price && !qForm.price.value); });
+    qForm.price.classList.toggle("on", !!qForm.price.value);
+    $all(".pill-group[data-q]", qForm).forEach(function (g) { paintPills(g, qf[g.dataset.q]); });
+    var n = clampQty(qForm.qty.value);
+    $("#qAddBtn").textContent = "＋ Add " + plural(n, "tag") + (qf.price > 0 ? " at " + money(qf.price) : "");
+  }
+  $("#priceChips").addEventListener("click", function (e) {
+    var p = e.target.closest("[data-price]"); if (!p) return;
+    qf.price = parseFloat(p.dataset.price);
+    qForm.price.value = "";
+    paintQuickForm();
+  });
+  qForm.price.addEventListener("input", function () { qf.price = parsePrice(qForm.price.value); paintQuickForm(); });
+  qForm.qty.addEventListener("input", paintQuickForm);
+  qForm.qty.addEventListener("change", function () { qForm.qty.value = clampQty(qForm.qty.value); paintQuickForm(); });
+  qForm.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-step]");
+    if (b) { qForm.qty.value = clampQty(clampQty(qForm.qty.value) + parseInt(b.dataset.step, 10)); paintQuickForm(); return; }
+    var p = e.target.closest(".pill-group[data-q] .pill");
+    if (p) { qf[p.parentNode.dataset.q] = p.dataset.value; paintQuickForm(); }
+  });
+  qForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!(qf.price > 0)) {
+      toast("Pick a price first.", { error: true });
+      qForm.price.focus();
+      return;
+    }
+    var ok = addBatches([{ qty: qForm.qty.value, price: qf.price, discount: qf.discount, donate: qf.donate, gender: qf.gender, size: qForm.size.value }]);
+    if (ok) { qf.price = 0; qForm.price.value = ""; paintQuickForm(); }
+  });
+  paintQuickForm();
+
+  function handleQuickSpoken(text) {
+    var found = LTParser.splitBatches(text, { defaults: defaults() }).filter(function (b) { return b._priceFound && b.price > 0; });
+    if (!found.length) {
+      showTranscript(text, "", VOICE.quick);
+      toast("Didn't catch a price there. Try “10 tags at 3 dollars”.", { error: true });
+      return;
+    }
+    showTranscript("✓ " + found.map(function (b) { return describeBatch(cleanBatch(b)); }).join("  |  "), "", VOICE.quick);
+    addBatches(found, "voice");
+  }
+  $("#qTextAdd").addEventListener("click", function () {
+    var ta = $("#qText");
+    if (!ta.value.trim()) return;
+    handleQuickSpoken(ta.value);
+    ta.value = "";
+  });
+
+  // Mode switch
+  function setMode(mode) {
+    mode = mode === "quick" ? "quick" : "full";
+    if (listening) stopListening();
+    state.settings.mode = mode;
+    save(KEY.settings, state.settings);
+    $all(".mode-switch [data-mode]").forEach(function (b) { b.setAttribute("aria-checked", b.dataset.mode === mode ? "true" : "false"); });
+    $("#quickMode").hidden = mode !== "quick";
+    $("#fullMode").hidden = mode === "quick";
+    updateSummary();
+  }
+  $all(".mode-switch [data-mode]").forEach(function (b) { b.addEventListener("click", function () { setMode(b.dataset.mode); }); });
+
   // ---------------------------------------------------------------- PDF
   function pdfName() { return "Little_Treasures_Tag_" + state.consignorId.replace(/[^A-Za-z0-9\-]/g, "_") + "_" + stamp() + ".pdf"; }
 
@@ -751,7 +1009,7 @@
     if (!window.PDFLib || !window.JsBarcode) throw new Error("PDF tools didn't load. Check your connection and refresh.");
     var logo = await getLogoBytes();
     if (!logo) toast("Heads up: the logo couldn't be loaded, so tags will print without it. Re-upload it in ⚙️ settings.", { error: true, ms: 6000 });
-    var tags = state.tags.map(cleanTag);
+    var tags = activeTags().map(cleanTag);
     var bytes = await LTLayout.buildPdf(tags, state.consignorId, logo);
     return new Blob([bytes], { type: "application/pdf" });
   }
@@ -766,7 +1024,7 @@
 
   var lastPdfUrl = null;
   $("#downloadBtn").addEventListener("click", async function () {
-    if (!state.tags.length || !requireConsignor()) return;
+    if (!activeCount() || !requireConsignor()) return;
     var btn = this; var label = btn.textContent;
     btn.disabled = true; btn.textContent = "Making your PDF…";
     try {
@@ -775,7 +1033,7 @@
       triggerDownload(blob, name);
       if (lastPdfUrl) URL.revokeObjectURL(lastPdfUrl);
       lastPdfUrl = URL.createObjectURL(blob);
-      $("#tipFile").textContent = name + " · " + plural(state.tags.length, "tag") + " on " + plural(pages(state.tags.length), "page");
+      $("#tipFile").textContent = name + " · " + plural(activeCount(), "tag") + " on " + plural(pages(activeCount()), "page");
       openSheet("tipSheet");
     } catch (e) {
       toast(e.message || "Couldn't make the PDF.", { error: true });
@@ -786,7 +1044,7 @@
   $("#tipOpen").addEventListener("click", function () { if (lastPdfUrl) window.open(lastPdfUrl, "_blank"); });
 
   $("#previewSheetBtn").addEventListener("click", async function () {
-    if (!state.tags.length || !requireConsignor()) return;
+    if (!activeCount() || !requireConsignor()) return;
     var win = window.open("", "_blank"); // open synchronously so pop-up blockers allow it
     try {
       var blob = await makePdf();
@@ -804,7 +1062,7 @@
   $("#delRate").textContent = "+" + money(PRICING.deliveryFee) + " · FREE on " + PRICING.freeDeliveryPages + "+ pages";
 
   function quote() {
-    var n = state.tags.length, p = pages(n);
+    var n = activeCount(), p = pages(n);
     var cut = orderForm.cut.checked;
     var delivery = orderForm.fulfillment.value === "delivery";
     var q = {
@@ -834,7 +1092,7 @@
   orderForm.addEventListener("change", paintQuote);
 
   $("#deliverBtn").addEventListener("click", function () {
-    if (!state.tags.length || !requireConsignor()) return;
+    if (!activeCount() || !requireConsignor()) return;
     $("#orderStep").hidden = false; $("#confirmStep").hidden = true;
     $("#orderError").hidden = true;
     orderForm.consignorId.value = state.consignorId;
@@ -857,6 +1115,8 @@
       o.notes ? "Notes: " + o.notes : null,
       "",
       "Tags: " + q.tags + " (" + plural(q.pages, "page") + ")",
+      state.settings.mode === "quick" ? "Type: Quick price tags (size/description written in by hand)\n" +
+        state.batches.map(function (b) { return "  • " + describeBatch(b); }).join("\n") : null,
       "Cardstock printing: " + q.pages + " × " + money(PRICING.perPage) + " = " + money(q.print),
       q.wantsCut ? "Pre-cutting: " + q.pages + " × " + money(PRICING.cutPerPage) + " = " + money(q.cut) : null,
       q.delivery ? "Delivery: " + (q.deliveryFee ? money(q.deliveryFee) : "FREE (" + PRICING.freeDeliveryPages + "+ pages)") : null,
@@ -905,7 +1165,7 @@
         var fd = new FormData();
         fd.append("access_key", CFG.web3forms.accessKey);
         fd.append("subject", subject);
-        fd.append("from_name", "Little Treasures Tag Maker");
+        fd.append("from_name", "TagJot");
         fd.append("name", o.name);
         fd.append("phone", o.phone);
         fd.append("consignor_id", o.consignorId);
@@ -1023,7 +1283,7 @@
 
     $("#backupHint").textContent = done ? "Want to be extra sure? You can also send the PDF straight to us:" : "Send your PDF to us:";
     var sms = $("#smsLink"), mail = $("#mailLink");
-    var shortMsg = "Little Treasures tag order " + o.orderId + " — " + o.name + ", consignor " + o.consignorId + ", " + money(o.quote.total) + ". (Attaching my tag PDF.)";
+    var shortMsg = "Tag order " + o.orderId + " — " + o.name + ", consignor " + o.consignorId + ", " + money(o.quote.total) + ". (Attaching my tag PDF.)";
     sms.hidden = !CFG.ownerPhone;
     if (CFG.ownerPhone) sms.href = "sms:" + CFG.ownerPhone.replace(/[^\d+]/g, "") + "?&body=" + encodeURIComponent(shortMsg);
     mail.hidden = !CFG.ownerEmail;
@@ -1033,7 +1293,7 @@
   $("#shareBtn").addEventListener("click", async function () {
     if (!lastOrder) return;
     var o = lastOrder;
-    var data = { files: [o.file], title: "Little Treasures tag order " + o.orderId, text: o.summary };
+    var data = { files: [o.file], title: "Tag order " + o.orderId, text: o.summary };
     if (navigator.canShare && navigator.canShare({ files: [o.file] })) {
       try { await navigator.share(data); return; }
       catch (e) { if (e.name === "AbortError") return; }
@@ -1048,16 +1308,34 @@
   });
   $("#saveCopyBtn").addEventListener("click", function () { if (lastOrder) triggerDownload(lastOrder.file, lastOrder.fileName); });
 
+  // Debounced saves can lose the last change if the tab closes right away: flush on hide.
+  function flushSaves() { save(KEY.tags, state.tags); save(KEY.batches, state.batches); }
+  window.addEventListener("pagehide", flushSaves);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flushSaves(); });
+
+  // ---------------------------------------------------------------- footer
+  (function () {
+    var sale = CFG.links && CFG.links.salePage;
+    if (sale === "") $("#saleLink").hidden = true; else if (sale) $("#saleLink").href = sale;
+    var c = $("#contactLink");
+    if (CFG.ownerEmail) { c.href = "mailto:" + CFG.ownerEmail; c.hidden = false; }
+    else if (CFG.ownerPhone) { c.href = "sms:" + CFG.ownerPhone; c.hidden = false; }
+  })();
+
   // ---------------------------------------------------------------- boot
   // Saved data can be anything (old versions, manual edits): keep only real tag objects.
   state.tags = (Array.isArray(state.tags) ? state.tags : [])
     .filter(function (t) { return t && typeof t === "object" && !Array.isArray(t); })
     .map(cleanTag);
-  if (!state.settings || typeof state.settings !== "object") state.settings = { discount: "N", donate: "N" };
+  state.batches = (Array.isArray(state.batches) ? state.batches : [])
+    .filter(function (b) { return b && typeof b === "object" && !Array.isArray(b); })
+    .map(cleanBatch).filter(function (b) { return b.price > 0; });
   loadLogo();
   renderQueue();
+  renderBatches();
+  setMode(state.settings.mode);
   if (window.LTLayout) {
-    LTLayout.init().then(function () { renderQueue(); }).catch(function () {
+    LTLayout.init().then(function () { renderQueue(); renderBatches(); }).catch(function () {
       toast("PDF tools didn't load. Check your connection and refresh.", { error: true, ms: 6000 });
     });
   } else {

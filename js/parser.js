@@ -153,14 +153,16 @@
    * "5 of these"); a bare leading number only counts when the price is "each"/"apiece",
    * so "6 rain boots" stays one tag.
    */
-  function takeQty(state, hasEach) {
+  function takeQty(state, hasEach, quick) {
     var patterns = [
+      /\b(?:times|x)\s*(\d{1,3})\b/i,
       /\b(?:qty|quantity|count)\s*[:=]?\s*(\d{1,3})\b/i,
       /(?:^|\s)[x×]\s*(\d{1,3})\b/i,
       /\b(\d{1,3})\s*[x×](?=\s|,|$)/i,
       /\b(\d{1,3})\s+(?:of\s+(?:these|them|those|this)|times|pcs|pieces|tags)\b/i
     ];
     if (hasEach) patterns.push(/^[\s,]*(\d{1,3})(?=\s+[a-z])/i);
+    if (quick) patterns.push(/(?:^|[^\d.$])(\d{1,3})(?![\d.])/);   // quick mode: any number left after the price is the count
     for (var i = 0; i < patterns.length; i++) {
       var m = state.text.match(patterns[i]);
       if (m) { cut(state, m); return Math.max(1, Math.min(100, parseInt(m[1], 10))); }
@@ -207,7 +209,7 @@
     }
     // "t shirts" would otherwise read as size "5 T" in "5 t shirts"; protect it as one word.
     raw = raw.replace(/\bt[\s-]?shirt(s?)\b/gi, "Tshirt$1");
-    var hasEach = /\b(?:each|apiece|a\s+piece)\b/i.test(raw);
+    var hasEach = !!opts.quick || /\b(?:each|apiece|a\s+piece)\b/i.test(raw);
     if (hasEach) {
       // "five t shirts two each" -> "5 ..." (leading count spoken as a word)
       raw = raw.replace(new RegExp("^(\\s*(?:(?:boys?|girls?)\\b[\\s,]*)?)(" + NUM_WORD + "(?:[\\s-]+" + NUM_WORD + ")*)\\b", "i"), function (m, pre, words) {
@@ -224,11 +226,15 @@
       cut(state, nd);
       discount = "N";
     }
-    var donate = takeFlag(state, "donate|donated|donation|donating");
+    // "donate circle", "leave donate blank", "write in donate" -> "?" (print "Donate  Y  N" to circle by hand)
+    var donate = null;
+    var dq = state.text.match(/\b(?:circle|blank|write[\s-]?in|leave|undecided|maybe|decide\s+later)\b[^,]{0,12}\bdonat\w*|\bdonat\w*\b[^,]{0,8}\b(?:circle|blank|write[\s-]?in|later|maybe|undecided)\b(?:\s+later)?/i);
+    if (dq) { cut(state, dq); donate = "?"; }
+    if (!donate) donate = takeFlag(state, "donate|donated|donation|donating");
     var size = takeSize(state);
     var price = takePrice(state, !!opts.ocr);
     var gender = takeGender(state);
-    var qty = takeQty(state, hasEach);
+    var qty = takeQty(state, hasEach, !!opts.quick);
     var description = cleanDescription(state.text).replace(/\bTshirt(s?)\b/g, "T-shirt$1");
 
     return {
@@ -264,7 +270,38 @@
       });
   }
 
-  var api = { parseItem: parseItem, splitItems: splitItems, splitOcrLines: splitOcrLines, normalizeSize: normalizeSize };
+  /*
+   * Quick price tags: "10 at 3 dollars, 5 at 5 dollars with discount, and 3 at 10 donate"
+   * -> [{qty:10, price:3}, {qty:5, price:5, discount:"Y"}, {qty:3, price:10, donate:"Y"}]
+   * Pieces without a price ("with discount", "all girls") attach to the batch before them.
+   */
+  function splitBatches(text, opts) {
+    opts = opts || {};
+    var src = String(text || "")
+      .replace(/\b(dollars?|bucks?)\s+and\s+(?=\S+\s+cents?\b)/gi, "$1 ")   // keep "3 dollars and 50 cents" together
+      .replace(/(\d),(\d{3})(?!\d)/g, "$1$2");
+    var pieces = src.split(new RegExp("[,;\\n]+|\\b(?:next(?:\\s+(?:item|one|batch))?|then|also|plus)\\b|\\band\\b(?=\\s+(?:\\d|" + NUM_WORD + "\\b))", "i"))
+      .map(function (p) { return (p || "").trim(); })
+      .filter(function (p) { return /[a-z0-9]/i.test(p); });
+    var groups = [];
+    pieces.forEach(function (p) {
+      var probe = parseItem(p, { quick: true });
+      if (probe._priceFound || !groups.length) groups.push(p);
+      else groups[groups.length - 1] += " " + p;                 // "with discount" -> previous batch
+    });
+    // A leading piece without a price ("all girls") joins the first priced one.
+    if (groups.length > 1 && !parseItem(groups[0], { quick: true })._priceFound) {
+      groups[1] = groups[0] + " " + groups[1];
+      groups.shift();
+    }
+    return groups.map(function (g) {
+      var it = parseItem(g, { quick: true, defaults: opts.defaults });
+      return { qty: it.qty, price: it.price, discount: it.discount, donate: it.donate,
+               gender: it.gender, size: it.size, _priceFound: it._priceFound, _flags: it._flags };
+    });
+  }
+
+  var api = { parseItem: parseItem, splitItems: splitItems, splitBatches: splitBatches, splitOcrLines: splitOcrLines, normalizeSize: normalizeSize };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.LTParser = api;
 })(typeof window !== "undefined" ? window : globalThis);
