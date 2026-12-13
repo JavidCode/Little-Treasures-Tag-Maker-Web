@@ -990,6 +990,31 @@
   });
   $("#qPreviewBtn").addEventListener("click", function () { $("#previewSheetBtn").click(); });
 
+  // Start over: wipe both tag lists, the consignor ID and saved delivery details.
+  // Tag style, logo and item defaults are preferences, so they stay.
+  function setConsignorId(v) {
+    state.consignorId = v; idInput.value = v; save(KEY.id, v);
+    refreshOpenPreviews();
+  }
+  $("#startOverBtn").addEventListener("click", function () {
+    var n = state.tags.length + batchTotal();
+    if (!confirm("Start over? This removes " + (n ? "all " + plural(n, "tag") + ", " : "") +
+      "your Consignor ID and saved delivery details from this phone.")) return;
+    var backup = { tags: state.tags, batches: state.batches, id: state.consignorId, customer: state.customer };
+    state.tags = []; state.batches = []; state.customer = {};
+    saveTagsSoon(); saveBatchesSoon(); save(KEY.customer, {});
+    ["name", "phone", "address"].forEach(function (k) { if (orderForm[k]) orderForm[k].value = ""; });
+    setConsignorId("");
+    renderQueue(); renderBatches();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    toast("Started over", { action: "Undo", ms: 8000, onAction: function () {
+      state.tags = backup.tags; state.batches = backup.batches; state.customer = backup.customer;
+      saveTagsSoon(); saveBatchesSoon(); save(KEY.customer, backup.customer);
+      setConsignorId(backup.id);
+      renderQueue(); renderBatches();
+    } });
+  });
+
   // Batch builder form
   var qForm = $("#quickForm");
   var qf = { price: 0, discount: state.settings.discount || "N", donate: state.settings.donate || "N", gender: "" };
