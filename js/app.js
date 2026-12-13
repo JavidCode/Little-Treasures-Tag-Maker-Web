@@ -996,22 +996,32 @@
     state.consignorId = v; idInput.value = v; save(KEY.id, v);
     refreshOpenPreviews();
   }
+  // Saved right away (not debounced) so a quick refresh can't bring old tags back.
+  function saveAllNow() {
+    save(KEY.tags, state.tags); save(KEY.batches, state.batches); save(KEY.customer, state.customer);
+  }
   $("#startOverBtn").addEventListener("click", function () {
-    var n = state.tags.length + batchTotal();
-    if (!confirm("Start over? This removes " + (n ? "all " + plural(n, "tag") + ", " : "") +
-      "your Consignor ID and saved delivery details from this phone.")) return;
+    var full = state.tags.length, quick = batchTotal();
+    $("#startOverTags").textContent = full + quick
+      ? "All " + plural(full + quick, "tag") + (full && quick ? " (" + full + " full + " + quick + " quick price tags)" : "")
+      : "Any tags (you have none right now)";
+    openSheet("startOverSheet");
+  });
+  $("#startOverConfirm").addEventListener("click", function () {
+    closeSheet();
     var backup = { tags: state.tags, batches: state.batches, id: state.consignorId, customer: state.customer };
     state.tags = []; state.batches = []; state.customer = {};
-    saveTagsSoon(); saveBatchesSoon(); save(KEY.customer, {});
+    saveAllNow();
     ["name", "phone", "address"].forEach(function (k) { if (orderForm[k]) orderForm[k].value = ""; });
     setConsignorId("");
     renderQueue(); renderBatches();
     window.scrollTo({ top: 0, behavior: "smooth" });
-    toast("Started over", { action: "Undo", ms: 8000, onAction: function () {
+    toast("Started over", { action: "Undo", ms: 10000, onAction: function () {
       state.tags = backup.tags; state.batches = backup.batches; state.customer = backup.customer;
-      saveTagsSoon(); saveBatchesSoon(); save(KEY.customer, backup.customer);
+      saveAllNow();
       setConsignorId(backup.id);
       renderQueue(); renderBatches();
+      toast("Everything's back");
     } });
   });
 
