@@ -373,6 +373,11 @@ body > .fam-footer { padding-bottom: calc(var(--bar-h) + var(--safe-b) + 28px); 
 
 /* dark mode touches that must come after the rules above */
 @media (prefers-color-scheme: dark) {
+  /* same dark values as family.css, for iPhones before iOS 17.5 that lack light-dark() */
+  html:root {
+    --fam-bg: #141b17; --fam-card: #1f2a24; --fam-ink: #f3f0e8; --fam-muted: #b8c4bb; --fam-line: #35463c;
+    --fam-field: #7d9184; --fam-soft: #24483a; --fam-link: #8fd6b4; --fam-band: #1d4a37; --fam-red: #ff9a86;
+  }
   .sheet, .fulfill-bar { background: var(--card); }
   .mode-switch { background: #0d1310; }
   .mode-switch button[aria-checked="true"] { background: #35463c; }
