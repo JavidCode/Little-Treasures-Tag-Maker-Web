@@ -2,22 +2,37 @@
    This file is the master copy. The single-file apps paste it into their <style>.
    Light and dark both work: the page's color-scheme decides. */
 :root {
-  --fam-bg: light-dark(#fbf6ec, #141b17);
-  --fam-card: light-dark(#ffffff, #1f2a24);
-  --fam-ink: light-dark(#23201b, #f3f0e8);
-  --fam-muted: light-dark(#5f594f, #b8c4bb);
-  --fam-line: light-dark(#e7dfcf, #35463c);
-  --fam-field: light-dark(#8c8372, #7d9184);      /* control borders */
-  --fam-soft: light-dark(#e4f2ea, #24483a);       /* hover and selected rows */
-  --fam-link: light-dark(#2f7d5b, #8fd6b4);
-  --fam-band: light-dark(#2f7d5b, #1d4a37);       /* header and footer */
+  --fam-bg: #fbf6ec;
+  --fam-card: #ffffff;
+  --fam-ink: #23201b;
+  --fam-muted: #5f594f;
+  --fam-line: #e7dfcf;
+  --fam-field: #8c8372;      /* control borders */
+  --fam-soft: #e4f2ea;       /* hover and selected rows */
+  --fam-link: #2f7d5b;
+  --fam-band: #2f7d5b;       /* header and footer */
   --fam-band-ink: #ffffff;
   --fam-band-muted: #ffffff;
   --fam-yellow: #f2c230;
   --fam-yellow-ink: #23201b;
-  --fam-red: light-dark(#b4402f, #ff9a86);
+  --fam-red: #b4402f;
   --fam-head: "Baloo 2", "Nunito Sans", system-ui, sans-serif;
   --fam-text: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+/* Dark values. Browsers without light-dark() keep the light ones above. */
+@supports (color: light-dark(#000, #fff)) {
+  :root {
+    --fam-bg: light-dark(#fbf6ec, #141b17);
+    --fam-card: light-dark(#ffffff, #1f2a24);
+    --fam-ink: light-dark(#23201b, #f3f0e8);
+    --fam-muted: light-dark(#5f594f, #b8c4bb);
+    --fam-line: light-dark(#e7dfcf, #35463c);
+    --fam-field: light-dark(#8c8372, #7d9184);
+    --fam-soft: light-dark(#e4f2ea, #24483a);
+    --fam-link: light-dark(#2f7d5b, #8fd6b4);
+    --fam-band: light-dark(#2f7d5b, #1d4a37);
+    --fam-red: light-dark(#b4402f, #ff9a86);
+  }
 }
 
 /* ---------- header ---------- */
