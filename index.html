@@ -3,14 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#fbf6ec">
+  <meta name="theme-color" content="#2f7d5b">
   <meta name="description" content="Make print-ready consignment sale tags right from your phone.">
   <title>TagJot — Consignment Tag Maker</title>
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-title" content="TagJot">
-  <link rel="stylesheet" href="css/styles.css?v=20261213">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap">
+  <link rel="stylesheet" href="css/styles.css?v=20261227">
+  <link rel="stylesheet" href="css/family.css?v=20261227">
+  <script defer src="js/family.js?v=20261227"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jsbarcode@3.12.3/dist/JsBarcode.all.min.js"></script>
   <script defer src="js/config.js?v=20261213"></script>
@@ -21,15 +26,26 @@
   <script defer src="js/app.js?v=20261213"></script>
 </head>
 <body>
-  <header class="app-header">
-    <div class="brand">
-      <img src="icons/icon.svg" alt="" class="brand-icon" width="30" height="30">
-      <span class="brand-name">Tag<span>Jot</span></span>
+  <header class="app-header fam-header">
+    <div class="fam-bar">
+      <a class="fam-brand" href="./" aria-label="TagJot">
+        <img src="icons/icon.svg" alt="" width="36" height="36">
+        <span class="fam-name">Tag<span>Jot</span></span>
+      </a>
       <span class="beta-badge" title="TagJot is new. Double-check your tags before printing.">Beta</span>
-      <button class="start-over-btn" id="startOverBtn" type="button">↺ Start over</button>
-      <button class="icon-btn" id="settingsBtn" type="button" aria-label="Tag settings">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.8 1.7 1l.4 2.5h4l.4-2.5c.6-.2 1.2-.6 1.7-1l2.4 1 2-3.4-2.1-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>
-      </button>
+      <div class="fam-actions">
+        <button class="fam-hbtn" id="startOverBtn" type="button">Start over</button>
+        <details class="fam-menu">
+          <summary class="fam-hbtn" aria-label="Menu"><span class="menu-word">Menu</span><i class="fam-chev" aria-hidden="true"></i></summary>
+          <div class="fam-pop">
+            <button id="settingsBtn" type="button">Tag settings</button>
+            <button type="button" data-sizeguide>Size guide</button>
+            <a href="./" aria-current="page"><img src="icons/icon.svg" alt="" width="34" height="34"><span>TagJot<small>Make price tags</small></span></a>
+            <a href="https://javidcode.github.io/Little-Treasures-Help-Desk/"><img src="icons/helpdesk.svg" alt="" width="34" height="34"><span>Little T help desk<small>Answers for sellers and shoppers</small></span></a>
+            <a href="https://javidcode.github.io/tagday-sale-manager/"><img src="icons/tagday.svg" alt="" width="34" height="34"><span>TagDay<small>Sale manager demo</small></span></a>
+          </div>
+        </details>
+      </div>
     </div>
     <label class="consignor-field">
       <span>Consignor ID</span>
@@ -287,17 +303,36 @@
       <p class="hint small">Track daily payouts and what comes back after the sale. Sale barcodes only hold your ID and price, so it checks your items by price.</p>
     </section>
 
-    <footer class="site-footer">
-      <nav class="footer-links" aria-label="Helpful links">
-        <a id="saleLink" href="https://littletsale.com/location/louisville/" target="_blank" rel="noopener">Sale info &amp; consignor registration ↗</a>
-        <a href="templates/Little_Treasures_Tag_Template.xlsx" download="Tag_Template.xlsx">Excel template</a>
-        <button type="button" class="link-btn" data-sizeguide>Size guide</button>
-        <a id="contactLink" href="#" hidden>Contact</a>
-      </nav>
-      <p class="disclaimer"><strong>TagJot is an independent tool.</strong> It is not affiliated with, endorsed by or sponsored by Little Treasures Kid's Sale. Always follow the sale's official tagging rules, and check your tags before you drop off.</p>
-      <p class="fine">Beta · Your items stay on this phone; nothing is uploaded unless you order printing.</p>
-    </footer>
   </main>
+
+  <footer class="fam-footer">
+    <div class="fam-foot">
+      <div>
+        <h2>TagJot</h2>
+        <p>Make print-ready consignment sale tags right from your phone.</p>
+      </div>
+      <nav aria-label="Helpful links">
+        <h2>Help with tags</h2>
+        <ul>
+          <li><a id="saleLink" href="https://littletsale.com/location/louisville/" target="_blank" rel="noopener">Sale info &amp; consignor registration ↗</a></li>
+          <li><a href="templates/Little_Treasures_Tag_Template.xlsx" download="Tag_Template.xlsx">Excel template</a></li>
+          <li><button type="button" data-sizeguide>Size guide</button></li>
+          <li><a id="contactLink" href="#" hidden>Contact</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Related apps">
+        <h2>More sale tools</h2>
+        <ul>
+          <li><a href="https://javidcode.github.io/Little-Treasures-Help-Desk/">Little T help desk</a></li>
+          <li><a href="https://javidcode.github.io/tagday-sale-manager/">TagDay sale manager (demo)</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="fam-fine">
+      <p><strong>TagJot is an independent tool.</strong> It is not affiliated with, endorsed by or sponsored by Little Treasures Kid's Sale. Always follow the sale's official tagging rules, and check your tags before you drop off.</p>
+      <p>Beta · Your items stay on this phone; nothing is uploaded unless you order printing.</p>
+    </div>
+  </footer>
 
   <!-- Sticky fulfillment bar -->
   <footer class="fulfill-bar" id="fulfillBar">

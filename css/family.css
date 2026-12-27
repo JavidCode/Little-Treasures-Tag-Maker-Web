@@ -1,0 +1,97 @@
+/* Shared look for TagJot, TagDay and the Little T help desk.
+   This file is the master copy. The single-file apps paste it into their <style>.
+   Light and dark both work: the page's color-scheme decides. */
+:root {
+  --fam-bg: light-dark(#fbf6ec, #141b17);
+  --fam-card: light-dark(#ffffff, #1f2a24);
+  --fam-ink: light-dark(#23201b, #f3f0e8);
+  --fam-muted: light-dark(#5f594f, #b8c4bb);
+  --fam-line: light-dark(#e7dfcf, #35463c);
+  --fam-field: light-dark(#8c8372, #7d9184);      /* control borders */
+  --fam-soft: light-dark(#e4f2ea, #24483a);       /* hover and selected rows */
+  --fam-link: light-dark(#2f7d5b, #8fd6b4);
+  --fam-band: light-dark(#2f7d5b, #1d4a37);       /* header and footer */
+  --fam-band-ink: #ffffff;
+  --fam-band-muted: #ffffff;
+  --fam-yellow: #f2c230;
+  --fam-yellow-ink: #23201b;
+  --fam-red: light-dark(#b4402f, #ff9a86);
+  --fam-head: "Baloo 2", "Nunito Sans", system-ui, sans-serif;
+  --fam-text: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* ---------- header ---------- */
+.fam-header { background: var(--fam-band); color: var(--fam-band-ink); font-family: var(--fam-text); }
+.fam-bar { display: flex; align-items: center; gap: 8px; min-height: 56px; }
+.fam-brand { display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; min-width: 0; }
+.fam-brand svg, .fam-brand img { flex: none; width: 36px; height: 36px; border-radius: 9px; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .55); }
+.fam-name { font: 800 24px/1 var(--fam-head); letter-spacing: -.01em; white-space: nowrap; padding-top: 3px; }
+.fam-name span { color: var(--fam-yellow); }
+.fam-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+
+/* buttons that sit on the green band */
+.fam-hbtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px;
+  padding: 0 12px; border: 1.5px solid rgba(255, 255, 255, .5); border-radius: 12px; background: transparent;
+  color: var(--fam-band-ink); font: 700 14px/1 var(--fam-text); cursor: pointer; white-space: nowrap; list-style: none;
+}
+.fam-hbtn::-webkit-details-marker { display: none; }
+.fam-hbtn:hover, .fam-menu[open] > .fam-hbtn { background: rgba(255, 255, 255, .16); }
+
+/* ---------- menus: <details class="fam-menu"><summary class="fam-hbtn">…</summary><div class="fam-pop">…</div></details> ---------- */
+.fam-menu { position: relative; }
+.fam-menu > summary { display: flex; }
+.fam-chev { width: 8px; height: 8px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: translateY(-2px) rotate(45deg); }
+.fam-menu[open] .fam-chev { transform: translateY(2px) rotate(225deg); }
+.fam-pop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: min(300px, calc(100vw - 28px)); padding: 6px;
+  background: var(--fam-card); color: var(--fam-ink); border: 1px solid var(--fam-line); border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(20, 27, 23, .28);
+}
+.fam-pop a, .fam-pop button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 10px; border: 0; border-radius: 11px;
+  background: none; color: inherit; font: 700 15px/1.3 var(--fam-text); text-align: left; text-decoration: none; cursor: pointer;
+}
+.fam-pop a:hover, .fam-pop button:hover, .fam-pop [aria-current] { background: var(--fam-soft); }
+.fam-pop small { display: block; font-size: 13px; font-weight: 500; color: var(--fam-muted); }
+
+/* ---------- dropdowns and text fields ---------- */
+.fam-select, .fam-input {
+  width: 100%; min-height: 48px; padding: 10px 12px; border: 1.5px solid var(--fam-field); border-radius: 12px;
+  background-color: var(--fam-card); color: var(--fam-ink); font: 600 16px/1.3 var(--fam-text);
+}
+.fam-select {
+  appearance: none; -webkit-appearance: none; padding-right: 38px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--fam-link) 50%), linear-gradient(-45deg, transparent 50%, var(--fam-link) 50%);
+  background-position: right 19px center, right 13px center; background-size: 6px 6px; background-repeat: no-repeat;
+}
+.fam-select option { background: var(--fam-card); color: var(--fam-ink); }
+
+/* ---------- buttons, cards, tabs ---------- */
+.fam-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 18px; border: 2px solid transparent;
+  border-radius: 14px; background: #2f7d5b; color: #fff; font: 700 15px/1.2 var(--fam-text); text-decoration: none; cursor: pointer;
+}
+.fam-btn.alt { background: transparent; color: var(--fam-ink); border-color: var(--fam-field); }
+.fam-btn.sun { background: var(--fam-yellow); color: var(--fam-yellow-ink); }
+.fam-card { background: var(--fam-card); color: var(--fam-ink); border: 1px solid var(--fam-line); border-radius: 16px; }
+.fam-tab { min-height: 44px; padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--fam-muted); font: 700 15px/1.2 var(--fam-text); cursor: pointer; }
+.fam-tab[aria-selected="true"], .fam-tab.on { color: var(--fam-ink); border-bottom-color: var(--fam-yellow); }
+
+/* ---------- footer ---------- */
+.fam-footer { background: var(--fam-band); color: var(--fam-band-ink); font: 500 15px/1.5 var(--fam-text); padding: 28px 16px; margin-top: 40px; }
+.fam-foot { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 22px 28px; margin: 0 auto; }
+.fam-foot h2 { font: 700 18px/1.2 var(--fam-head); margin: 0 0 4px; color: inherit; }
+.fam-foot p { margin: 0; }
+.fam-foot ul { list-style: none; margin: 0; padding: 0; }
+.fam-foot a, .fam-foot button {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: inherit;
+  font: 600 15px/1.3 var(--fam-text); text-align: left; text-decoration: underline; text-decoration-color: var(--fam-yellow);
+  text-decoration-thickness: 2px; text-underline-offset: 4px; cursor: pointer;
+}
+.fam-fine { margin: 20px auto 0; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .3); font-size: 14px; color: var(--fam-band-muted); }
+.fam-fine p { margin: 0 0 4px; }
+
+.fam-header :focus-visible, .fam-footer :focus-visible { outline: 3px solid var(--fam-yellow); outline-offset: 2px; }
+.fam-pop :focus-visible, .fam-select:focus-visible, .fam-input:focus-visible, .fam-btn:focus-visible { outline: 3px solid var(--fam-link); outline-offset: 2px; }
+[hidden] { display: none !important; }
